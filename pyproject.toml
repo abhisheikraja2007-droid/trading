@@ -1,0 +1,63 @@
+[project]
+name = "pit-research"
+version = "0.1.0"
+description = "Cross-market Point-in-Time financial data foundation and event study engine"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.14.0",
+    "exchange-calendars>=4.5.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "numpy>=2.1.0",
+    "pandas>=2.2.0",
+    "psycopg[binary]>=3.2.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "scipy>=1.14.0",
+    "sqlalchemy>=2.0.36",
+    "statsmodels>=0.14.0",
+    "typer>=0.15.0",
+    "uvicorn[standard]>=0.34.0",
+    "yfinance>=0.2.50",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.14.0",
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.8.0",
+]
+
+[project.scripts]
+pit = "pit_research.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pit_research"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["pit_research"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+markers = [
+    "integration: tests requiring live PostgreSQL + TimescaleDB",
+    "network: tests calling live external market data APIs",
+]
