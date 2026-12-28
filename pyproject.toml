@@ -54,6 +54,10 @@ strict = true
 packages = ["pit_research"]
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+module = ["exchange_calendars", "exchange_calendars.*", "pandas", "pandas.*", "yfinance", "yfinance.*", "scipy", "scipy.*", "statsmodels", "statsmodels.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra -q"
