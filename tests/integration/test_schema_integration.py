@@ -388,6 +388,16 @@ def test_migrations_run_on_clean_test_database() -> None:
     url = _get_live_db_url()
     if not url or "pit_research_test" not in url:
         pytest.skip("Clean-DB migration test runs only against pit_research_test.")
-    cfg = Config("alembic.ini")
-    command.downgrade(cfg, "base")
-    command.upgrade(cfg, "head")
+    prev_db_url = os.environ.get("DATABASE_URL")
+    os.environ["DATABASE_URL"] = url
+    get_settings.cache_clear()
+    try:
+        cfg = Config("alembic.ini")
+        command.downgrade(cfg, "base")
+        command.upgrade(cfg, "head")
+    finally:
+        if prev_db_url is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = prev_db_url
+        get_settings.cache_clear()
