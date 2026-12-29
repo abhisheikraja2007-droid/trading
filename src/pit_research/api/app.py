@@ -1,12 +1,18 @@
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from sqlalchemy import desc, select, text
 
+from pit_research.api.analytics_service import (
+    AnalyticsQuery,
+    build_event_study_analytics,
+    get_event_study_event_detail,
+)
 from pit_research.api.dashboard import DASHBOARD_HTML
 from pit_research.db.engine import get_engine, session_scope
 from pit_research.db.models import (
@@ -52,6 +58,12 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="PiT Financial Research & Event Study Engine",
         version="0.1.0",
+    )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
     )
 
     @application.get("/", response_class=HTMLResponse)
@@ -229,6 +241,42 @@ def create_app() -> FastAPI:
                 }
                 for r in rows
             ]
+
+    @application.get("/api/event-studies/analytics")
+    def get_horizon_analytics(
+        market: Literal["ALL", "US", "IN"] = Query(default="ALL"),
+        cohort: Literal["ALL", "ACTIVE", "DISTRESSED"] = Query(default="ALL"),
+        filing_type: str | None = Query(default=None),
+        search: str | None = Query(default=None),
+        status: str | None = Query(default=None),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            return build_event_study_analytics(
+                session,
+                AnalyticsQuery(
+                    market=market,
+                    cohort=cohort,
+                    filing_type=filing_type,
+                    search=search,
+                    result_status=status,
+                    page=page,
+                    page_size=page_size,
+                ),
+            )
+
+    @application.get("/api/event-studies/events/{event_id}")
+    def get_horizon_event_detail(event_id: UUID) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            detail = get_event_study_event_detail(session, event_id)
+            if detail is None:
+                raise HTTPException(status_code=404, detail="Event study event not found")
+            return detail
 
     @application.get("/api/event-studies/{run_id}")
     def get_event_study_detail(run_id: UUID) -> dict[str, Any]:

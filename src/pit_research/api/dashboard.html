@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PiT Event Study Analytics Dashboard</title>
+  <style>
+    :root {
+      --bg: #0B0F17;
+      --card: #111827;
+      --card-elev: #162032;
+      --border: #1F2937;
+      --text: #F9FAFB;
+      --muted: #9CA3AF;
+      --cyan: #06B6D4;
+      --teal: #14B8A6;
+      --yellow: #EAB308;
+      --danger: #EF4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 24, 39, 0.94);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.01em; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card-elev);
+      color: var(--cyan);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge.ok { color: var(--teal); border-color: rgba(20, 184, 166, 0.45); }
+    .badge.warn { color: var(--yellow); border-color: rgba(234, 179, 8, 0.45); }
+    .badge.err { color: var(--danger); border-color: rgba(239, 68, 68, 0.45); }
+    main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 48px 24px; display: grid; gap: 18px; }
+    .layout-split { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 18px; align-items: start; }
+    @media (max-width: 1120px) {
+      .layout-split { grid-template-columns: minmax(0, 1fr); }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      min-width: 0;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 140px; }
+    select, input, button {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    button {
+      background: linear-gradient(135deg, var(--cyan), var(--teal));
+      color: #041016;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      padding: 8px 14px;
+    }
+    button.secondary {
+      background: var(--card-elev);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    button.toggle-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    button.toggle-btn.active {
+      background: rgba(6, 182, 212, 0.16);
+      color: var(--cyan);
+      border-color: var(--cyan);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .toggle-group { display: inline-flex; gap: 6px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-value { font-size: 1.45rem; font-weight: 700; margin-top: 4px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .kpi-value.teal { color: var(--teal); }
+    .kpi-value.yellow { color: var(--yellow); }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    h2 { margin: 0 0 10px 0; font-size: 0.98rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .banner {
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--card-elev);
+      display: none;
+    }
+    .banner.show { display: block; }
+    .banner.warn { border-color: rgba(234, 179, 8, 0.5); color: var(--yellow); }
+    .banner.err { border-color: rgba(239, 68, 68, 0.6); color: #FCA5A5; }
+    .chart-wrap { width: 100%; overflow-x: auto; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    tbody tr { cursor: pointer; transition: background 0.12s ease; }
+    tbody tr:hover, tbody tr.selected { background: rgba(6, 182, 212, 0.1); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pos { color: var(--teal); }
+    .neg { color: var(--danger); }
+    .na { color: var(--muted); }
+    .detail-panel { position: sticky; top: 72px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr; gap: 10px; font-size: 12.5px; }
+    .detail-row { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .detail-k { color: var(--muted); }
+    .detail-v { color: var(--text); text-align: right; word-break: break-word; max-width: 65%; font-variant-numeric: tabular-nums; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; font-size: 12.5px; color: var(--muted); }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>PiT Event Study Analytics Dashboard</h1>
+      <span id="dbStatusBadge" class="badge">Connecting MariaDB...</span>
+      <span id="dqSummaryBadge" class="badge ok">Data Quality: --</span>
+    </div>
+    <div class="toggle-group" role="group" aria-label="Benchmark Mode Toggle">
+      <button id="btnMarketMode" class="toggle-btn active" type="button">Market-Adjusted</button>
+      <button id="btnSectorMode" class="toggle-btn" type="button">Sector-Adjusted</button>
+      <button id="btnRefresh" class="secondary" type="button">Refresh Live API</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Analytics Filters">
+      <div class="controls">
+        <label class="field">
+          Market
+          <select id="filterMarket">
+            <option value="ALL">Cross-Market (US + India)</option>
+            <option value="IN">India (NSE / BSE)</option>
+            <option value="US">United States (NYSE / NASDAQ)</option>
+          </select>
+        </label>
+        <label class="field">
+          Entity Cohort
+          <select id="filterCohort">
+            <option value="ALL">All (Active + Distressed)</option>
+            <option value="ACTIVE">Active Entities Only</option>
+            <option value="DISTRESSED">Distressed / Reconstructed</option>
+          </select>
+        </label>
+        <label class="field">
+          Event Type
+          <select id="filterFilingType">
+            <option value="ALL">All Event Types</option>
+          </select>
+        </label>
+        <label class="field">
+          Data Quality Status
+          <select id="filterStatus">
+            <option value="ALL">All Statuses</option>
+          </select>
+        </label>
+        <label class="field" style="flex: 1; min-width: 190px;">
+          Entity Search (Ticker / Legal Name)
+          <input id="filterSearch" type="search" placeholder="e.g. AAPL, YESBANK, Reliance..." />
+        </label>
+        <label class="field" style="min-width: 90px;">
+          Dist. Horizon
+          <select id="filterDistHorizon">
+            <option value="1">T+1</option>
+            <option value="5">T+5</option>
+            <option value="30" selected>T+30</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <div id="stateBanner" class="banner" role="status"></div>
+
+    <section class="grid-4">
+      <div class="card">
+        <div class="kpi-label">Filtered Events</div>
+        <div id="kpiTotal" class="kpi-value">--</div>
+        <div id="kpiDqSub" class="kpi-sub">Complete vs partial tracked</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">T+1 Mean CAR / BHAR</div>
+        <div id="kpiT1" class="kpi-value teal">--</div>
+        <div id="kpiT1Sub" class="kpi-sub">1 session post anchor</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">T+5 Mean CAR / BHAR</div>
+        <div id="kpiT5" class="kpi-value">--</div>
+        <div id="kpiT5Sub" class="kpi-sub">5 sessions post anchor</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">T+30 Mean CAR / BHAR</div>
+        <div id="kpiT30" class="kpi-value yellow">--</div>
+        <div id="kpiT30Sub" class="kpi-sub">30 sessions post anchor</div>
+      </div>
+    </section>
+
+    <section class="layout-split">
+      <div style="display: grid; gap: 18px; min-width: 0;">
+        <div class="grid-2">
+          <div class="card">
+            <h2>
+              <span>Event-Study Return Distribution</span>
+              <span id="distMeta" class="badge">T+30</span>
+            </h2>
+            <div id="distChart" class="chart-wrap"></div>
+            <div class="legend">
+              <span><i class="dot" style="background:#06B6D4"></i>CAR (%)</span>
+              <span><i class="dot" style="background:#14B8A6"></i>BHAR (%)</span>
+              <span id="distMissingNote">Missing / incomplete horizons omitted (never zeroed)</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>T+1, T+5 &amp; T+30 US vs India Comparison</span>
+              <span id="compModeBadge" class="badge">Market-Adjusted</span>
+            </h2>
+            <div id="comparisonChart" class="chart-wrap"></div>
+            <div class="legend">
+              <span><i class="dot" style="background:#06B6D4"></i>US Mean CAR</span>
+              <span><i class="dot" style="background:#38BDF8"></i>US Mean BHAR</span>
+              <span><i class="dot" style="background:#14B8A6"></i>India Mean CAR</span>
+              <span><i class="dot" style="background:#EAB308"></i>India Mean BHAR</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Historical Event Timeline (Clickable Events)</span>
+            <span id="timelineMeta" class="badge">Chronological CAR (%)</span>
+          </h2>
+          <div id="timelineChart" class="chart-wrap"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Evaluated Events Ledger (Paginated MariaDB Results)</span>
+            <span id="tableCountBadge" class="badge">0 rows</span>
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Market</th>
+                  <th>Ticker</th>
+                  <th>Company</th>
+                  <th>Cohort</th>
+                  <th>Event Type</th>
+                  <th>Exec Session UTC</th>
+                  <th class="num">T+1 CAR</th>
+                  <th class="num">T+5 CAR</th>
+                  <th class="num">T+30 CAR</th>
+                  <th class="num">T+30 BHAR</th>
+                  <th>DQ Status</th>
+                </tr>
+              </thead>
+              <tbody id="eventsTbody">
+                <tr><td colspan="11">Loading real event-study results...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="pageInfo">Page 1 of 1</span>
+            <div class="toggle-group">
+              <button id="btnPrevPage" class="secondary" type="button">Previous</button>
+              <button id="btnNextPage" class="secondary" type="button">Next</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Point-in-Time As-Of Universe Verification</span>
+            <button id="queryUniverseBtn" class="secondary" type="button">Query Snapshot</button>
+          </h2>
+          <div class="controls" style="margin-bottom: 10px;">
+            <label class="field">
+              As-Of Timestamp (UTC)
+              <input id="asOfInput" type="datetime-local" value="2020-06-01T12:00" />
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Market</th><th>Symbol</th><th>Legal Name</th><th>Status</th><th>Exchange</th></tr></thead>
+              <tbody id="universeTbody"><tr><td colspan="5">Loading PiT snapshot...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <aside class="card detail-panel" aria-label="Event Detail Side Panel">
+        <h2>
+          <span>Event Detail Side Panel</span>
+          <span id="detailStatusBadge" class="badge">Select event</span>
+        </h2>
+        <div id="eventDetailBody" class="detail-grid">
+          <p style="color: var(--muted); margin: 4px 0;">
+            Click any event row or timeline point to inspect full timestamps, benchmarks, CAR vs BHAR, corporate actions, and data provenance.
+          </p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      benchmarkMode: "MARKET",
+      market: "ALL",
+      cohort: "ALL",
+      filingType: "ALL",
+      status: "ALL",
+      search: "",
+      distHorizon: 30,
+      page: 1,
+      pageSize: 20,
+      selectedEventId: null,
+      lastPayload: null,
+    };
+
+    const fmtPct = (v) => {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "N/A";
+      const pct = Number(v) * 100;
+      return (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
+    };
+
+    const clsRet = (v) => (v === null || v === undefined ? "na" : Number(v) >= 0 ? "pos" : "neg");
+
+    function showBanner(kind, msg) {
+      const el = document.getElementById("stateBanner");
+      if (!msg) {
+        el.className = "banner";
+        el.textContent = "";
+        return;
+      }
+      el.className = `banner show ${kind}`;
+      el.textContent = msg;
+    }
+
+    function pickMetric(obj, hPrefix, kind) {
+      const p = state.benchmarkMode === "SECTOR" ? "sector" : "market";
+      return obj[`${hPrefix}_${p}_${kind}`];
+    }
+
+    function syncFilterOptions(selectEl, values, defaultLabel, currentVal) {
+      const existing = new Set(values);
+      selectEl.innerHTML = `<option value="ALL">${defaultLabel}</option>` +
+        values.map((v) => `<option value="${v}">${v}</option>`).join("");
+      selectEl.value = existing.has(currentVal) ? currentVal : "ALL";
+    }
+
+    function renderDistributionChart(payload) {
+      const container = document.getElementById("distChart");
+      const h = state.distHorizon;
+      const prefix = `t${h}`;
+      const carKey = `${prefix}_${state.benchmarkMode === "SECTOR" ? "sector" : "market"}_car`;
+      const bharKey = `${prefix}_${state.benchmarkMode === "SECTOR" ? "sector" : "market"}_bhar`;
+      const carVals = (payload.distribution || []).map((d) => d[carKey]).filter((v) => v !== null && v !== undefined).map(Number);
+      const bharVals = (payload.distribution || []).map((d) => d[bharKey]).filter((v) => v !== null && v !== undefined).map(Number);
+      const missingCount = (payload.distribution || []).length - carVals.length;
+      document.getElementById("distMeta").textContent = `T+${h} ${state.benchmarkMode === "SECTOR" ? "Sector" : "Market"} (n=${carVals.length})`;
+      document.getElementById("distMissingNote").textContent = missingCount > 0
+        ? `${missingCount} incomplete/missing horizon(s) excluded (never zeroed)`
+        : `All ${carVals.length} sampled events complete`;
+
+      if (carVals.length === 0) {
+        container.innerHTML = '<div style="padding:28px;color:var(--muted);text-align:center;">No complete CAR/BHAR observations for current filter & benchmark selection.</div>';
+        return;
+      }
+
+      const bins = [
+        { label: "<-10%", min: -Infinity, max: -0.10 },
+        { label: "-10..-5%", min: -0.10, max: -0.05 },
+        { label: "-5..-2%", min: -0.05, max: -0.02 },
+        { label: "-2..0%", min: -0.02, max: 0.0 },
+        { label: "0..+2%", min: 0.0, max: 0.02 },
+        { label: "+2..+5%", min: 0.02, max: 0.05 },
+        { label: "+5..+10%", min: 0.05, max: 0.10 },
+        { label: ">+10%", min: 0.10, max: Infinity },
+      ];
+      const countsCar = bins.map((b) => carVals.filter((v) => v >= b.min && v < b.max).length);
+      const countsBhar = bins.map((b) => bharVals.filter((v) => v >= b.min && v < b.max).length);
+      const maxC = Math.max(1, ...countsCar, ...countsBhar);
+      const W = 540, H = 220, padL = 36, padB = 34, padT = 16, padR = 12;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const slotW = plotW / bins.length;
+      const barW = Math.max(8, (slotW - 10) / 2);
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="CAR vs BHAR distribution">`;
+      svg += `<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#374151" />`;
+      const zeroX = padL + 4 * slotW;
+      svg += `<line x1="${zeroX}" y1="${padT}" x2="${zeroX}" y2="${padT + plotH}" stroke="#EAB308" stroke-dasharray="4 3" />`;
+
+      bins.forEach((b, idx) => {
+        const x0 = padL + idx * slotW + 4;
+        const hCar = (countsCar[idx] / maxC) * plotH;
+        const hBhar = (countsBhar[idx] / maxC) * plotH;
+        svg += `<rect x="${x0}" y="${padT + plotH - hCar}" width="${barW}" height="${hCar}" fill="#06B6D4" rx="2"><title>${b.label} CAR: ${countsCar[idx]}</title></rect>`;
+        svg += `<rect x="${x0 + barW + 2}" y="${padT + plotH - hBhar}" width="${barW}" height="${hBhar}" fill="#14B8A6" rx="2"><title>${b.label} BHAR: ${countsBhar[idx]}</title></rect>`;
+        svg += `<text x="${x0 + barW}" y="${H - 12}" text-anchor="middle" fill="#9CA3AF" font-size="11">${b.label}</text>`;
+      });
+      svg += `<text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="#9CA3AF" font-size="11">${maxC}</text>`;
+      svg += `<text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="#9CA3AF" font-size="11">0</text>`;
+      svg += "</svg>";
+      container.innerHTML = svg;
+    }
+
+    function renderComparisonChart(payload) {
+      const container = document.getElementById("comparisonChart");
+      const rows = payload.summary?.horizon_comparison || [];
+      const isSec = state.benchmarkMode === "SECTOR";
+      document.getElementById("compModeBadge").textContent = isSec ? "Sector-Adjusted" : "Market-Adjusted";
+
+      const horizons = [1, 5, 30];
+      const series = [];
+      horizons.forEach((h) => {
+        const us = rows.find((r) => r.market === "US" && r.horizon_days === h) || {};
+        const ind = rows.find((r) => r.market === "IN" && r.horizon_days === h) || {};
+        series.push({
+          h,
+          usCar: (isSec ? us.mean_sector_car : us.mean_market_car),
+          usBhar: (isSec ? us.mean_sector_bhar : us.mean_market_bhar),
+          inCar: (isSec ? ind.mean_sector_car : ind.mean_market_car),
+          inBhar: (isSec ? ind.mean_sector_bhar : ind.mean_market_bhar),
+        });
+      });
+
+      const allNums = series.flatMap((s) => [s.usCar, s.usBhar, s.inCar, s.inBhar]).filter((v) => v !== null && v !== undefined).map((v) => Number(v) * 100);
+      if (allNums.length === 0) {
+        container.innerHTML = '<div style="padding:28px;color:var(--muted);text-align:center;">No cross-market horizon comparison values available for current filters.</div>';
+        return;
+      }
+
+      const maxAbs = Math.max(0.5, ...allNums.map((v) => Math.abs(v)));
+      const W = 540, H = 220, padL = 44, padR = 12, padT = 16, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const zeroY = padT + plotH / 2;
+      const scaleY = (plotH / 2 - 8) / maxAbs;
+      const groupW = plotW / horizons.length;
+      const barW = 20;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Cross-market horizon comparison">`;
+      svg += `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#4B5563" />`;
+      svg += `<text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="#9CA3AF" font-size="11">+${maxAbs.toFixed(1)}%</text>`;
+      svg += `<text x="${padL - 6}" y="${zeroY + 4}" text-anchor="end" fill="#9CA3AF" font-size="11">0%</text>`;
+      svg += `<text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="#9CA3AF" font-size="11">-${maxAbs.toFixed(1)}%</text>`;
+
+      series.forEach((s, idx) => {
+        const gx = padL + idx * groupW + 24;
+        const bars = [
+          { val: s.usCar, color: "#06B6D4", label: `US T+${s.h} CAR` },
+          { val: s.usBhar, color: "#38BDF8", label: `US T+${s.h} BHAR` },
+          { val: s.inCar, color: "#14B8A6", label: `IN T+${s.h} CAR` },
+          { val: s.inBhar, color: "#EAB308", label: `IN T+${s.h} BHAR` },
+        ];
+        bars.forEach((b, bIdx) => {
+          const x = gx + bIdx * (barW + 6);
+          if (b.val === null || b.val === undefined) {
+            svg += `<rect x="${x}" y="${zeroY - 2}" width="${barW}" height="4" fill="#374151"><title>${b.label}: N/A</title></rect>`;
+          } else {
+            const pct = Number(b.val) * 100;
+            const bh = Math.max(2, Math.abs(pct) * scaleY);
+            const y = pct >= 0 ? zeroY - bh : zeroY;
+            svg += `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" fill="${b.color}" rx="2"><title>${b.label}: ${fmtPct(b.val)}</title></rect>`;
+          }
+        });
+        svg += `<text x="${gx + 46}" y="${H - 10}" text-anchor="middle" fill="#F9FAFB" font-size="12" font-weight="600">T+${s.h}</text>`;
+      });
+      svg += "</svg>";
+      container.innerHTML = svg;
+    }
+
+    function renderTimeline(payload) {
+      const container = document.getElementById("timelineChart");
+      const h = state.distHorizon;
+      const key = `t${h}_${state.benchmarkMode === "SECTOR" ? "sector" : "market"}_car`;
+      const points = (payload.timeline || []).filter((p) => p[key] !== null && p[key] !== undefined);
+      document.getElementById("timelineMeta").textContent = `T+${h} ${state.benchmarkMode === "SECTOR" ? "Sector" : "Market"} CAR (${points.length} plotted events)`;
+
+      if (points.length === 0) {
+        container.innerHTML = '<div style="padding:24px;color:var(--muted);text-align:center;">No complete timeline points available for this filter.</div>';
+        return;
+      }
+
+      const times = points.map((p) => new Date(p.event_anchor_utc).getTime());
+      const tMin = Math.min(...times), tMax = Math.max(...times);
+      const vals = points.map((p) => Number(p[key]) * 100);
+      const maxAbs = Math.max(1.0, ...vals.map((v) => Math.abs(v)));
+      const W = 920, H = 200, padL = 46, padR = 16, padT = 14, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const zeroY = padT + plotH / 2;
+      const scaleY = (plotH / 2 - 6) / maxAbs;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Historical event timeline">`;
+      svg += `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#374151" stroke-dasharray="4 3" />`;
+      svg += `<text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="#9CA3AF" font-size="11">+${maxAbs.toFixed(0)}%</text>`;
+      svg += `<text x="${padL - 6}" y="${zeroY + 4}" text-anchor="end" fill="#9CA3AF" font-size="11">0%</text>`;
+      svg += `<text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="#9CA3AF" font-size="11">-${maxAbs.toFixed(0)}%</text>`;
+
+      points.forEach((p, idx) => {
+        const ratio = tMax === tMin ? 0.5 : (times[idx] - tMin) / (tMax - tMin);
+        const cx = padL + ratio * plotW;
+        const cy = zeroY - vals[idx] * scaleY;
+        const color = p.cohort === "DISTRESSED" ? "#EAB308" : (p.market === "US" ? "#06B6D4" : "#14B8A6");
+        const isSel = p.event_id === state.selectedEventId;
+        svg += `<circle data-event-id="${p.event_id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? 6 : 4}" fill="${color}" stroke="${isSel ? '#F9FAFB' : 'none'}" stroke-width="2" style="cursor:pointer;"><title>${p.ticker} (${p.market}) ${p.event_anchor_utc.slice(0,10)} | T+${h}: ${fmtPct(p[key])}</title></circle>`;
+      });
+
+      const minLabel = new Date(tMin).toISOString().slice(0, 10);
+      const maxLabel = new Date(tMax).toISOString().slice(0, 10);
+      svg += `<text x="${padL}" y="${H - 8}" fill="#9CA3AF" font-size="11">${minLabel}</text>`;
+      svg += `<text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#9CA3AF" font-size="11">${maxLabel}</text>`;
+      svg += "</svg>";
+      container.innerHTML = svg;
+
+      container.querySelectorAll("circle[data-event-id]").forEach((node) => {
+        node.addEventListener("click", () => selectEvent(node.getAttribute("data-event-id")));
+      });
+    }
+
+    function renderKpisAndTable(payload) {
+      document.getElementById("kpiTotal").textContent = payload.total_events ?? 0;
+      const dq = payload.summary?.data_quality_breakdown || {};
+      const complete = dq.COMPLETE || 0;
+      const incomplete = (payload.total_events || 0) - complete;
+      document.getElementById("kpiDqSub").textContent = `${complete} COMPLETE / ${incomplete} PARTIAL`;
+      const dqBadge = document.getElementById("dqSummaryBadge");
+      dqBadge.textContent = `Complete: ${complete} | Partial/Incomplete: ${incomplete}`;
+      dqBadge.className = incomplete > 0 ? "badge warn" : "badge ok";
+
+      const hc = (payload.summary?.horizon_comparison || []).filter((r) => r.market === "ALL");
+      const isSec = state.benchmarkMode === "SECTOR";
+      [[1, "kpiT1", "kpiT1Sub"], [5, "kpiT5", "kpiT5Sub"], [30, "kpiT30", "kpiT30Sub"]].forEach(([h, valId, subId]) => {
+        const row = hc.find((r) => r.horizon_days === h) || {};
+        const car = isSec ? row.mean_sector_car : row.mean_market_car;
+        const bhar = isSec ? row.mean_sector_bhar : row.mean_market_bhar;
+        const nComp = isSec ? row.n_sector_complete : row.n_market_complete;
+        document.getElementById(valId).textContent = `${fmtPct(car)} / ${fmtPct(bhar)}`;
+        document.getElementById(subId).textContent = `${nComp || 0} complete / ${row.incomplete_count || 0} incomplete`;
+      });
+
+      const tbody = document.getElementById("eventsTbody");
+      const items = payload.items || [];
+      document.getElementById("tableCountBadge").textContent = `${payload.total_events || 0} matching events`;
+      document.getElementById("pageInfo").textContent = `Page ${payload.page} of ${payload.total_pages} (Showing ${items.length})`;
+      document.getElementById("btnPrevPage").disabled = payload.page <= 1;
+      document.getElementById("btnNextPage").disabled = payload.page >= payload.total_pages;
+
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:20px;">No events matched the selected filters.</td></tr>';
+        return;
+      }
+
+      const pfx = isSec ? "sector" : "market";
+      tbody.innerHTML = items.map((ev) => {
+        const h1 = ev.horizons["1"] || {};
+        const h5 = ev.horizons["5"] || {};
+        const h30 = ev.horizons["30"] || {};
+        const v1 = h1[`${pfx}_car`], v5 = h5[`${pfx}_car`], v30 = h30[`${pfx}_car`], b30 = h30[`${pfx}_bhar`];
+        const stCls = ev.result_status === "COMPLETE" ? "ok" : "warn";
+        const selCls = ev.event_id === state.selectedEventId ? "selected" : "";
+        return `<tr class="${selCls}" data-event-id="${ev.event_id}">
+          <td>${ev.market}</td>
+          <td><strong>${ev.historical_ticker}</strong></td>
+          <td>${ev.company_name}</td>
+          <td>${ev.cohort}</td>
+          <td>${ev.filing_type}</td>
+          <td>${ev.event_anchor_utc.slice(0, 16).replace("T", " ")}</td>
+          <td class="num ${clsRet(v1)}">${fmtPct(v1)}</td>
+          <td class="num ${clsRet(v5)}">${fmtPct(v5)}</td>
+          <td class="num ${clsRet(v30)}">${fmtPct(v30)}</td>
+          <td class="num ${clsRet(b30)}">${fmtPct(b30)}</td>
+          <td><span class="badge ${stCls}">${ev.result_status}</span></td>
+        </tr>`;
+      }).join("");
+
+      tbody.querySelectorAll("tr[data-event-id]").forEach((tr) => {
+        tr.addEventListener("click", () => selectEvent(tr.getAttribute("data-event-id")));
+      });
+
+      if (!state.selectedEventId || !items.some((e) => e.event_id === state.selectedEventId)) {
+        selectEvent(items[0].event_id);
+      }
+    }
+
+    async function selectEvent(eventId) {
+      if (!eventId) return;
+      state.selectedEventId = eventId;
+      document.querySelectorAll("#eventsTbody tr").forEach((tr) => {
+        tr.classList.toggle("selected", tr.getAttribute("data-event-id") === eventId);
+      });
+      const badge = document.getElementById("detailStatusBadge");
+      const body = document.getElementById("eventDetailBody");
+      badge.textContent = "Loading...";
+      try {
+        const res = await fetch(`/api/event-studies/events/${encodeURIComponent(eventId)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        const h1 = d.horizons["1"] || {}, h5 = d.horizons["5"] || {}, h30 = d.horizons["30"] || {};
+        const repStatus = h30.result_status || h5.result_status || h1.result_status || "INCOMPLETE";
+        badge.textContent = repStatus;
+        badge.className = `badge ${repStatus === "COMPLETE" ? "ok" : "warn"}`;
+
+        const fmtH = (hObj) =>
+          `Mkt CAR ${fmtPct(hObj.market_car)} | BHAR ${fmtPct(hObj.market_bhar)} | Sec CAR ${fmtPct(hObj.sector_car)} | BHAR ${fmtPct(hObj.sector_bhar)} (AR ${fmtPct(hObj.market_adjusted_ar)})`;
+
+        body.innerHTML = [
+          ["Company Name", d.company_name],
+          ["Historical Ticker", d.historical_ticker],
+          ["Exchange", d.exchange],
+          ["Event Type", d.filing_type],
+          ["Publication Timestamp", d.source_published_at],
+          ["Timezone", d.source_timezone],
+          ["Exec Session UTC", d.next_exec_session_open_utc],
+          ["Broad Benchmark", d.benchmark_id],
+          ["Sector Benchmark", d.sector_benchmark_id || "None / Pre-Inception"],
+          ["T+1 Returns", fmtH(h1)],
+          ["T+5 Returns", fmtH(h5)],
+          ["T+30 Returns", fmtH(h30)],
+          ["Delisting Status", `${d.entity_status} (delisted_in_window=${d.delisted_in_window}, suspended=${d.suspended_in_window})`],
+          ["Corporate Actions", `${d.corporate_action_in_window ? "YES (" + (d.corporate_actions || []).length + ")" : "None in window"}`],
+          ["Data Provenance", `${d.provenance.source_provider} | ${d.provenance.source_record_id}`],
+          ["Calculation Version", `${d.calculation_version} @ ${d.calculated_at.slice(0, 19)}`],
+        ].map(([k, v]) => `<div class="detail-row"><span class="detail-k">${k}</span><span class="detail-v">${v}</span></div>`).join("");
+      } catch (err) {
+        badge.textContent = "Error";
+        badge.className = "badge err";
+        body.innerHTML = `<div style="color:var(--danger)">Failed to load event detail: ${err.message}</div>`;
+      }
+    }
+
+    async function loadAnalytics() {
+      showBanner("", "");
+      const params = new URLSearchParams({
+        market: state.market,
+        cohort: state.cohort,
+        page: String(state.page),
+        page_size: String(state.pageSize),
+      });
+      if (state.filingType && state.filingType !== "ALL") params.set("filing_type", state.filingType);
+      if (state.status && state.status !== "ALL") params.set("status", state.status);
+      if (state.search.trim()) params.set("search", state.search.trim());
+
+      try {
+        const res = await fetch(`/api/event-studies/analytics?${params.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        state.lastPayload = payload;
+
+        syncFilterOptions(
+          document.getElementById("filterFilingType"),
+          payload.filters?.available_filing_types || [],
+          "All Event Types",
+          state.filingType
+        );
+        syncFilterOptions(
+          document.getElementById("filterStatus"),
+          payload.filters?.available_statuses || [],
+          "All Statuses",
+          state.status
+        );
+
+        const incompleteTotal = Object.entries(payload.summary?.data_quality_breakdown || {})
+          .filter(([k]) => k !== "COMPLETE")
+          .reduce((acc, [, v]) => acc + v, 0);
+        if (payload.total_events === 0) {
+          showBanner("warn", "Empty dataset for active filter criteria. Adjust Market, Cohort, Event Type, or Search.");
+        } else if (incompleteTotal > 0) {
+          showBanner("warn", `${incompleteTotal} of ${payload.total_events} filtered events contain incomplete/missing horizon observations (rendered as N/A, never imputed as zero).`);
+        }
+
+        renderKpisAndTable(payload);
+        renderDistributionChart(payload);
+        renderComparisonChart(payload);
+        renderTimeline(payload);
+      } catch (err) {
+        showBanner("err", `Analytics API error: ${err.message}`);
+      }
+    }
+
+    async function refreshHealth() {
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        const badge = document.getElementById("dbStatusBadge");
+        badge.textContent = data.database_connected ? "LIVE MARIADB" : "MARIADB DISCONNECTED";
+        badge.className = `badge ${data.database_connected ? "ok" : "err"}`;
+      } catch {
+        const badge = document.getElementById("dbStatusBadge");
+        badge.textContent = "API OFFLINE";
+        badge.className = "badge err";
+      }
+    }
+
+    async function queryUniverse() {
+      const raw = document.getElementById("asOfInput").value;
+      const asOfIso = raw ? new Date(raw + ":00Z").toISOString() : new Date().toISOString();
+      const mktParam = state.market !== "ALL" ? `&market=${state.market}` : "";
+      const tbody = document.getElementById("universeTbody");
+      try {
+        const res = await fetch(`/api/universe?as_of=${encodeURIComponent(asOfIso)}${mktParam}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        tbody.innerHTML = (data.members || []).map((m) =>
+          `<tr><td>${m.market}</td><td>${m.symbol}</td><td>${m.legal_name}</td><td>${m.listing_status}</td><td>${m.exchange}</td></tr>`
+        ).join("") || "<tr><td colspan='5'>No members valid at timestamp.</td></tr>";
+      } catch {
+        tbody.innerHTML = "<tr><td colspan='5'>Database unavailable.</td></tr>";
+      }
+    }
+
+    document.getElementById("btnMarketMode").addEventListener("click", () => {
+      state.benchmarkMode = "MARKET";
+      document.getElementById("btnMarketMode").classList.add("active");
+      document.getElementById("btnSectorMode").classList.remove("active");
+      if (state.lastPayload) {
+        renderKpisAndTable(state.lastPayload);
+        renderDistributionChart(state.lastPayload);
+        renderComparisonChart(state.lastPayload);
+        renderTimeline(state.lastPayload);
+      }
+    });
+
+    document.getElementById("btnSectorMode").addEventListener("click", () => {
+      state.benchmarkMode = "SECTOR";
+      document.getElementById("btnSectorMode").classList.add("active");
+      document.getElementById("btnMarketMode").classList.remove("active");
+      if (state.lastPayload) {
+        renderKpisAndTable(state.lastPayload);
+        renderDistributionChart(state.lastPayload);
+        renderComparisonChart(state.lastPayload);
+        renderTimeline(state.lastPayload);
+      }
+    });
+
+    document.getElementById("filterMarket").addEventListener("change", (e) => {
+      state.market = e.target.value;
+      state.page = 1;
+      loadAnalytics();
+      queryUniverse();
+    });
+    document.getElementById("filterCohort").addEventListener("change", (e) => {
+      state.cohort = e.target.value;
+      state.page = 1;
+      loadAnalytics();
+    });
+    document.getElementById("filterFilingType").addEventListener("change", (e) => {
+      state.filingType = e.target.value;
+      state.page = 1;
+      loadAnalytics();
+    });
+    document.getElementById("filterStatus").addEventListener("change", (e) => {
+      state.status = e.target.value;
+      state.page = 1;
+      loadAnalytics();
+    });
+    document.getElementById("filterDistHorizon").addEventListener("change", (e) => {
+      state.distHorizon = Number(e.target.value);
+      if (state.lastPayload) {
+        renderDistributionChart(state.lastPayload);
+        renderTimeline(state.lastPayload);
+      }
+    });
+
+    let searchTimer = null;
+    document.getElementById("filterSearch").addEventListener("input", (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.search = e.target.value;
+        state.page = 1;
+        loadAnalytics();
+      }, 220);
+    });
+
+    document.getElementById("btnPrevPage").addEventListener("click", () => {
+      if (state.page > 1) {
+        state.page -= 1;
+        loadAnalytics();
+      }
+    });
+    document.getElementById("btnNextPage").addEventListener("click", () => {
+      if (state.lastPayload && state.page < state.lastPayload.total_pages) {
+        state.page += 1;
+        loadAnalytics();
+      }
+    });
+    document.getElementById("btnRefresh").addEventListener("click", () => {
+      refreshHealth();
+      loadAnalytics();
+      queryUniverse();
+    });
+    document.getElementById("queryUniverseBtn").addEventListener("click", queryUniverse);
+
+    refreshHealth();
+    loadAnalytics();
+    queryUniverse();
+  </script>
+</body>
+</html>
