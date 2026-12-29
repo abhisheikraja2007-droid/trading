@@ -187,7 +187,11 @@ class YahooFinancePriceProvider:
                 )
 
         for trading_date, s_rec in session_by_date.items():
-            if trading_date not in seen_dates and s_rec.session_close_utc is not None:
+            if (
+                trading_date not in seen_dates
+                and s_rec.session_close_utc is not None
+                and s_rec.session_close_utc <= retrieved_at
+            ):
                 issues.append(f"Missing OHLCV bar on {symbol} ({exchange}) for trading session {trading_date}.")
                 bars.append(
                     IngestedOhlcvBar(

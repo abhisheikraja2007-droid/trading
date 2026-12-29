@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from pit_research.calendars import ExchangeCalendarService
+from pit_research.config import get_settings
 from pit_research.db.engine import create_db_engine
 from pit_research.db.models import Entity, EntityMetadataHistory, SecurityIdentifier
 from pit_research.db.repositories import (
@@ -22,7 +23,11 @@ from pit_research.universe import seed_sandbox_universe
 
 
 def _get_live_db_url() -> str | None:
-    return os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    env_url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if env_url:
+        return env_url
+    settings = get_settings()
+    return settings.test_database_url or settings.database_url
 
 
 @pytest.fixture(scope="module")

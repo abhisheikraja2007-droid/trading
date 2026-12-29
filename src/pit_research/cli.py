@@ -1,5 +1,5 @@
-from datetime import date, timedelta
-from uuid import UUID
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
 
 import typer
 import uvicorn
@@ -12,6 +12,7 @@ from pit_research.config import get_settings
 from pit_research.db.engine import session_scope
 from pit_research.db.models import Entity, SecurityIdentifier
 from pit_research.db.repositories import (
+    record_dq_audits,
     upsert_corporate_actions,
     upsert_filing,
     upsert_ohlcv_batch,
@@ -71,7 +72,7 @@ def ingest_us(lookback_days: int = 400) -> None:
         timeout_seconds=settings.http_timeout_seconds,
         processing_version=settings.processing_version,
     )
-    end_d = date.today()
+    end_d = datetime.now(UTC).date()
     start_d = end_d - timedelta(days=lookback_days)
 
     with session_scope() as session:
@@ -123,8 +124,9 @@ def ingest_in(lookback_days: int = 400) -> None:
         timeout_seconds=settings.http_timeout_seconds,
         processing_version=settings.processing_version,
     )
-    end_d = date.today()
+    end_d = datetime.now(UTC).date()
     start_d = end_d - timedelta(days=lookback_days)
+    run_id = uuid4()
 
     with session_scope() as session:
         in_entities = session.execute(select(Entity).where(Entity.primary_country == "IN")).scalars().all()
@@ -157,6 +159,24 @@ def ingest_in(lookback_days: int = 400) -> None:
                 )
                 for f in filings:
                     upsert_filing(session, f.model_dump())
+                if ann_res.status in ("BLOCKED", "FAILED"):
+                    record_dq_audits(
+                        session,
+                        [
+                            {
+                                "run_id": run_id,
+                                "checked_at_utc": datetime.now(UTC),
+                                "entity_id": ent.entity_id,
+                                "exchange": "XBOM",
+                                "domain": "FILINGS",
+                                "check_name": "bse_corporate_announcements_fetch",
+                                "severity": "WARNING",
+                                "status": ann_res.status,
+                                "details": {"scrip_code": bse_id.id_value, "issues": ann_res.issues},
+                                "source_provider": "bse_india",
+                            }
+                        ],
+                    )
                 typer.echo(f"BSE:{bse_id.id_value}: filings={len(filings)}, status={ann_res.status}")
 
 
