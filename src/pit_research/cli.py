@@ -26,7 +26,16 @@ from pit_research.ingestion import (
     SecEdgarWorker,
     YahooFinancePriceProvider,
 )
-from pit_research.universe import DEFAULT_UNIVERSE_NAME, seed_live_universe
+from pit_research.universe import (
+    DEFAULT_UNIVERSE_NAME,
+    SANDBOX_48_UNIVERSE_NAME,
+    discover_sandbox_universe_48,
+    generate_universe_reports,
+    load_universe_bundle,
+    seed_live_universe,
+    validate_bundle,
+    validate_universe_in_db,
+)
 
 app = typer.Typer(help="Point-in-Time Financial Data Foundation & Event Study CLI")
 
@@ -60,6 +69,45 @@ def seed_universe(universe_name: str = DEFAULT_UNIVERSE_NAME) -> None:
     with session_scope() as session:
         counts = seed_live_universe(session, universe_name=universe_name)
     typer.echo(f"Seeded live internet universe {universe_name}: {counts}")
+
+
+@app.command("seed-sandbox-48")
+def seed_sandbox_48(
+    universe_name: str = SANDBOX_48_UNIVERSE_NAME,
+    report_dir: str = "reports/universe",
+) -> None:
+    from pathlib import Path
+
+    settings = get_settings()
+    logs = [f"[{datetime.now(UTC).isoformat()}] CLI seed-sandbox-48 started for {universe_name}"]
+    bundle = discover_sandbox_universe_48(
+        universe_name=universe_name,
+        raw_payload_dir=settings.raw_payload_dir,
+        sec_user_agent=settings.sec_user_agent,
+    )
+    pre_report = validate_bundle(bundle)
+    if not pre_report.passed:
+        generate_universe_reports(bundle, pre_report, Path(report_dir), logs)
+        typer.echo(pre_report.model_dump_json(indent=2))
+        raise typer.Exit(code=1)
+    with session_scope() as session:
+        counts = load_universe_bundle(session, bundle, processing_version=settings.processing_version)
+    with session_scope() as session:
+        db_report = validate_universe_in_db(session, universe_name)
+    logs.append(f"[{datetime.now(UTC).isoformat()}] Counts={counts} Passed={db_report.passed}")
+    generate_universe_reports(bundle, db_report, Path(report_dir), logs)
+    typer.echo(db_report.model_dump_json(indent=2))
+    if not db_report.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("validate-universe")
+def validate_universe(universe_name: str = SANDBOX_48_UNIVERSE_NAME) -> None:
+    with session_scope() as session:
+        report = validate_universe_in_db(session, universe_name)
+    typer.echo(report.model_dump_json(indent=2))
+    if not report.passed:
+        raise typer.Exit(code=1)
 
 
 @app.command("ingest-us")

@@ -1,0 +1,16 @@
+{
+  "universe_name": "SANDBOX_48_V1",
+  "total_entities": 48,
+  "active_in_count": 20,
+  "active_us_count": 20,
+  "distressed_delisted_count": 8,
+  "duplicate_entities": 0,
+  "overlapping_identifier_intervals": 0,
+  "overlapping_metadata_intervals": 0,
+  "us_sec_cik_coverage": "24/24",
+  "in_isin_coverage": "21/24",
+  "us_isin_coverage": "0/24",
+  "corporate_action_count": 46,
+  "passed": true,
+  "failures": []
+}

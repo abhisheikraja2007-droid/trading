@@ -1,0 +1,275 @@
+[
+  {
+    "entity_id": "cf2e8cef-85fb-50dd-a14d-b041a179bc88",
+    "ticker": "AAPL",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "729e50f2-1f51-5220-9418-0b9e085a4e09",
+    "ticker": "MSFT",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "1cf49aa4-0b9c-5dc1-aab5-be2f3094f3a9",
+    "ticker": "NVDA",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "2ce94d70-98c8-57d0-9014-37d16396bf79",
+    "ticker": "GOOGL",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "6cfa45f5-e3bb-56ff-9bc6-92e9a0cda393",
+    "ticker": "META",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "f5299f84-dc54-59a9-9063-e6187fd52948",
+    "ticker": "AMZN",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "f1e8a7c1-ec17-5e2e-90ae-d140464369d6",
+    "ticker": "BRK.B",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "c287fcfc-232f-5764-b69d-4730ab99fa66",
+    "ticker": "JPM",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "fa1651e7-bc49-51d8-813a-6c81060e5a0c",
+    "ticker": "JNJ",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "ac64c721-44c0-50d0-a331-51cdbc4e0f71",
+    "ticker": "UNH",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "931295aa-bd69-5533-a11f-06353d5d81b0",
+    "ticker": "XOM",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "8efb23b9-2552-57c3-89ec-fa3a23fb22b4",
+    "ticker": "PG",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "5c88fb77-ea59-5eef-a521-e3334a6d8745",
+    "ticker": "HD",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "35307325-d8db-52a3-89ae-2032f31ff79c",
+    "ticker": "CAT",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "ad8124fd-c7a5-5478-ada5-d7764abe434b",
+    "ticker": "LIN",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "3a6800ac-10e0-51d7-bc7e-6e9b2ae3731b",
+    "ticker": "NEE",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "df020a58-267c-548b-a9eb-701459f52ec1",
+    "ticker": "AMT",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "c1f125e9-f8e8-5889-a5f1-f246db3c0e9f",
+    "ticker": "V",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "288eff5f-6d37-5767-abee-d649ad249ca0",
+    "ticker": "LLY",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "79a8ee73-11b5-5c2e-9716-8021571211a3",
+    "ticker": "PEP",
+    "market": "US",
+    "cohort": "ACTIVE_US",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions and Wikipedia S&P 500 table do not publish ISINs (not fabricated)"
+  },
+  {
+    "entity_id": "52a2c116-02ab-5692-9827-46fc51d4a252",
+    "ticker": "SIVB",
+    "market": "US",
+    "cohort": "DISTRESSED_DELISTED",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions for delisted registrant do not publish ISIN"
+  },
+  {
+    "entity_id": "e6bdadc6-4c7a-50f2-ad1d-156174e46d69",
+    "ticker": "FRC",
+    "market": "US",
+    "cohort": "DISTRESSED_DELISTED",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions for delisted registrant do not publish ISIN"
+  },
+  {
+    "entity_id": "d652885e-ae11-5698-8c2f-69b5ca0aaeb5",
+    "ticker": "BBBY",
+    "market": "US",
+    "cohort": "DISTRESSED_DELISTED",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions for delisted registrant do not publish ISIN"
+  },
+  {
+    "entity_id": "6ff78abc-3996-5236-b464-a316262ca5aa",
+    "ticker": "TWTR",
+    "market": "US",
+    "cohort": "DISTRESSED_DELISTED",
+    "missing_fields": [
+      "isin"
+    ],
+    "reason": "SEC EDGAR submissions for delisted registrant do not publish ISIN"
+  },
+  {
+    "entity_id": "8c2470ba-608c-5eae-9d80-435f3865c89c",
+    "ticker": "DHFL",
+    "market": "IN",
+    "cohort": "DISTRESSED_DELISTED",
+    "missing_fields": [
+      "isin",
+      "listing_date"
+    ],
+    "reason": "Delisted from active NSE EQUITY_L.csv; missing ISIN/listing_date not fabricated"
+  },
+  {
+    "entity_id": "d88f6c41-f970-5c97-8b09-477187ca8dba",
+    "ticker": "JETAIRWAYS",
+    "market": "IN",
+    "cohort": "DISTRESSED_DELISTED",
+    "missing_fields": [
+      "isin",
+      "listing_date"
+    ],
+    "reason": "Delisted from active NSE EQUITY_L.csv; missing ISIN/listing_date not fabricated"
+  },
+  {
+    "entity_id": "c8e2ab97-f41a-56a9-802d-b9b2019f23c3",
+    "ticker": "HDFC",
+    "market": "IN",
+    "cohort": "DISTRESSED_DELISTED",
+    "missing_fields": [
+      "isin",
+      "listing_date"
+    ],
+    "reason": "Delisted from active NSE EQUITY_L.csv; missing ISIN/listing_date not fabricated"
+  }
+]

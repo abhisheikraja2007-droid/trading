@@ -1,0 +1,178 @@
+[
+  {
+    "action_id": "e0e29d4a-83a2-5451-a149-712363ed634f",
+    "entity_id": "52a2c116-02ab-5692-9827-46fc51d4a252",
+    "action_type": "DELISTING",
+    "ex_date": "2023-05-02",
+    "announced_at": "2023-03-10T17:00:00Z",
+    "effective_at": "2023-05-02T17:35:01Z",
+    "source_published_at": "2023-03-10T17:00:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "52a2c116-02ab-5692-9827-46fc51d4a252",
+    "successor_entity_id": null,
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "fdic+sec_edgar",
+    "source_record_id": "CIK0000719739-DELISTING",
+    "source_timezone": "America/New_York",
+    "raw_payload_ref": "data/raw/sec_edgar/distressed_0000719739/2026-12-29/7917e4c429c4c4baffeb9374780e5657a09f6c3150a6420149da350dcaca444d.json|data/raw/fdic/bank_failures/2026-12-29/cc060ad5ece78434be3ad38513abf2fd53458cdb2b0931bdd53ca9c8cf334435.json",
+    "metadata_json": {
+      "note": "FDIC receivership (2023-03-10) and Nasdaq delisting (2023-03-28)",
+      "fdic_cert": 24735,
+      "fdic_fail_date": "3/10/2023"
+    }
+  },
+  {
+    "action_id": "63190854-18b1-5ef3-ab42-8aa4dd3ccdf9",
+    "entity_id": "e6bdadc6-4c7a-50f2-ad1d-156174e46d69",
+    "action_type": "ACQUISITION",
+    "ex_date": "2023-05-01",
+    "announced_at": "2023-05-01T11:00:00Z",
+    "effective_at": "2023-05-01T13:30:00Z",
+    "source_published_at": "2023-05-01T11:00:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "e6bdadc6-4c7a-50f2-ad1d-156174e46d69",
+    "successor_entity_id": "c287fcfc-232f-5764-b69d-4730ab99fa66",
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "fdic+sec_edgar",
+    "source_record_id": "CIK0001132979-ACQUISITION",
+    "source_timezone": "America/New_York",
+    "raw_payload_ref": "data/raw/sec_edgar/distressed_0001132979/2026-12-29/23c15be2408f19b8c89c506cd208cb66db4540c42a7f79c2a5871902451bab5d.json|data/raw/fdic/bank_failures/2026-12-29/cc060ad5ece78434be3ad38513abf2fd53458cdb2b0931bdd53ca9c8cf334435.json",
+    "metadata_json": {
+      "note": "FDIC seizure and acquisition by JPMorgan Chase Bank, N.A.",
+      "fdic_cert": 59017,
+      "fdic_fail_date": "5/1/2023"
+    }
+  },
+  {
+    "action_id": "b7dcdda8-8e88-5bdb-ada4-73a82491b407",
+    "entity_id": "d652885e-ae11-5698-8c2f-69b5ca0aaeb5",
+    "action_type": "DELISTING",
+    "ex_date": "2023-07-10",
+    "announced_at": "2023-04-23T12:00:00Z",
+    "effective_at": "2023-07-10T10:03:40Z",
+    "source_published_at": "2023-04-23T12:00:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "d652885e-ae11-5698-8c2f-69b5ca0aaeb5",
+    "successor_entity_id": null,
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "sec_edgar",
+    "source_record_id": "CIK0000886158-DELISTING",
+    "source_timezone": "America/New_York",
+    "raw_payload_ref": "data/raw/sec_edgar/distressed_0000886158/2026-12-29/e97824f7ec68f2cfe15c9729c8a1192259bc4c9f521d2d9cb568c4be264df405.json",
+    "metadata_json": {
+      "note": "Chapter 11 filing (2023-04-23) and SEC Form 25 Nasdaq delisting",
+      "fdic_cert": null,
+      "fdic_fail_date": null
+    }
+  },
+  {
+    "action_id": "3ebf9734-eb3d-5bba-b75c-3447b973fb78",
+    "entity_id": "6ff78abc-3996-5236-b464-a316262ca5aa",
+    "action_type": "ACQUISITION",
+    "ex_date": "2022-10-28",
+    "announced_at": "2022-04-25T19:00:00Z",
+    "effective_at": "2022-10-28T12:31:19Z",
+    "source_published_at": "2022-04-25T19:00:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "6ff78abc-3996-5236-b464-a316262ca5aa",
+    "successor_entity_id": null,
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "sec_edgar",
+    "source_record_id": "CIK0001418091-ACQUISITION",
+    "source_timezone": "America/New_York",
+    "raw_payload_ref": "data/raw/sec_edgar/distressed_0001418091/2026-12-29/ffc9ee7f90cd03d3abd030d45eba898071b631fb8fd5903ddb98eadaf38fcdd9.json",
+    "metadata_json": {
+      "note": "Taken private by X Holdings Corp / NYSE delisting",
+      "fdic_cert": null,
+      "fdic_fail_date": null
+    }
+  },
+  {
+    "action_id": "0d86deff-e5a1-5289-801b-992df98a7500",
+    "entity_id": "76a334a6-7271-5a66-a96c-89cfb1f33bc5",
+    "action_type": "RECONSTRUCTION",
+    "ex_date": "2020-03-13",
+    "announced_at": "2020-03-06T12:00:00Z",
+    "effective_at": "2020-03-13T03:45:00Z",
+    "source_published_at": "2020-03-06T12:00:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "76a334a6-7271-5a66-a96c-89cfb1f33bc5",
+    "successor_entity_id": null,
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "wikipedia+nse_archives",
+    "source_record_id": "XNSE:YESBANK-RECONSTRUCTION",
+    "source_timezone": "Asia/Kolkata",
+    "raw_payload_ref": "data/raw/wikipedia/summary_YESBANK/2026-12-29/b84c35d761290290b80943ca2b73f0b613b7288cb7c2a774cd61ae9b4c38a145.json|data/raw/yfinance/distressed_YESBANK/2026-12-29/52b3727375fca46c56d9d5bd1e0314343830aa30de642e14499ba0d7d46be15e.json",
+    "metadata_json": {
+      "note": "Yes Bank Limited Reconstruction Scheme, 2020 (remained listed on NSE/BSE)",
+      "remained_listed": true,
+      "wiki_extract": "Yes Bank is an Indian private sector bank, headquartered in Mumbai. Founded in 2004 by Rana Kapoor and Ashok Kapur. It serves both retail and corporate customers. Its network is spread across 300 districts in India and comprises 1,300 branches, 200+ Business Correspondent Banking Outlets (BCBOs) and"
+    }
+  },
+  {
+    "action_id": "a2598bdd-4063-5377-aa44-d66b07a49af6",
+    "entity_id": "8c2470ba-608c-5eae-9d80-435f3865c89c",
+    "action_type": "RESTRUCTURING",
+    "ex_date": "2021-09-30",
+    "announced_at": "2021-06-07T10:00:00Z",
+    "effective_at": "2021-09-30T03:45:00Z",
+    "source_published_at": "2021-06-07T10:00:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "8c2470ba-608c-5eae-9d80-435f3865c89c",
+    "successor_entity_id": null,
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "wikipedia",
+    "source_record_id": "XNSE:DHFL-RESTRUCTURING",
+    "source_timezone": "Asia/Kolkata",
+    "raw_payload_ref": "data/raw/wikipedia/summary_DHFL/2026-12-29/636d8e8b9ec1d6ae623b5d1dd99bfc6b092101c1748e304e3c673d4f9447b2f4.json|data/raw/yfinance/distressed_DHFL/2026-12-29/f6c99ba4f9759107b3883f035cf306a62d24e13cad433312fcb38f24c6289bb8.json",
+    "metadata_json": {
+      "note": "IBC CIRP resolution & Piramal Capital reverse merger / delisting",
+      "remained_listed": false,
+      "wiki_extract": "Piramal Finance Limited (PFL) is an Indian non-banking financial company (NBFC) with its headquarters in Mumbai. It is the financial services arm of the Piramal Group and became the group's primary financial services company following a corporate restructuring completed in September 2025."
+    }
+  },
+  {
+    "action_id": "d9353fb5-ebb2-572b-bbc4-90cc9520affd",
+    "entity_id": "d88f6c41-f970-5c97-8b09-477187ca8dba",
+    "action_type": "RESTRUCTURING",
+    "ex_date": "2024-11-07",
+    "announced_at": "2019-04-17T14:00:00Z",
+    "effective_at": "2024-11-07T03:45:00Z",
+    "source_published_at": "2019-04-17T14:00:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "d88f6c41-f970-5c97-8b09-477187ca8dba",
+    "successor_entity_id": null,
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "wikipedia",
+    "source_record_id": "XNSE:JETAIRWAYS-RESTRUCTURING",
+    "source_timezone": "Asia/Kolkata",
+    "raw_payload_ref": "data/raw/wikipedia/summary_JETAIRWAYS/2026-12-29/9ea9ea5e471121c4c2a78f0b72bb90b0049d5ffe0e64554f99a28ebd7d28ac64.json|data/raw/yfinance/distressed_JETAIRWAYS/2026-12-29/51ad9df8dcb39f294b2320af3d9ea054218a9f511b96d1f0e7fdc915f6e0c029.json",
+    "metadata_json": {
+      "note": "Operations suspended (2019-04-17); NCLT/Supreme Court liquidation order (2024-11-07)",
+      "remained_listed": false,
+      "wiki_extract": "Jet Airways Limited, trading as Jet Airways, was an Indian full-service airline based in Delhi, with a training and developmental centre in Mumbai. Incorporated in April 1993 as a limited liability company, the airline began operations as an air taxi operator in 1993. It began full operations in 199"
+    }
+  },
+  {
+    "action_id": "9d34e9dc-95f3-5877-90ae-e0b7f07009b4",
+    "entity_id": "c8e2ab97-f41a-56a9-802d-b9b2019f23c3",
+    "action_type": "MERGER",
+    "ex_date": "2023-07-13",
+    "announced_at": "2022-04-04T03:45:00Z",
+    "effective_at": "2023-07-13T03:45:00Z",
+    "source_published_at": "2022-04-04T03:45:00Z",
+    "split_ratio": null,
+    "previous_entity_id": "c8e2ab97-f41a-56a9-802d-b9b2019f23c3",
+    "successor_entity_id": "3d8c2632-c2a3-545d-8e52-a548b7cd98fc",
+    "adjustment_methodology": "CORPORATE_RESTRUCTURING_EVENT",
+    "source_provider": "wikipedia",
+    "source_record_id": "XNSE:HDFC-MERGER",
+    "source_timezone": "Asia/Kolkata",
+    "raw_payload_ref": "data/raw/wikipedia/summary_HDFC/2026-12-29/212b9d40b4f100d7b5da90db1124270a099bb5641e9fe7d479370e3f69ccf603.json|data/raw/yfinance/distressed_HDFC/2026-12-29/6672ac3747f84955b5ea862f20820ca2a985cf8d4e42a4428ca2331ff2f48273.json",
+    "metadata_json": {
+      "note": "Amalgamated into HDFC Bank Limited effective July 2023",
+      "remained_listed": false,
+      "wiki_extract": "Housing Development Finance Corporation (HDFC) was an Indian private-sector mortgage lender based in Mumbai. It was widely recognised as the largest housing finance company in India. In addition to its core mortgage lending operations, HDFC had diversified interests through its associate and subsidi"
+    }
+  }
+]

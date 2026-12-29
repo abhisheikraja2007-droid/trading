@@ -71,6 +71,32 @@ def test_migrations_run_on_clean_test_database() -> None:
     os.environ["DATABASE_URL"] = url
     get_settings.cache_clear()
     try:
+        from sqlalchemy import inspect as sa_inspect
+
+        engine = create_db_engine(url)
+        with engine.begin() as conn:
+            tables = set(sa_inspect(conn).get_table_names())
+            conn.execute(text("SET FOREIGN_KEY_CHECKS = 0"))
+            for tbl in (
+                "event_study_observations",
+                "event_study_runs",
+                "execution_mapping_audit",
+                "data_quality_audit",
+                "filings",
+                "eod_prices",
+                "universe_membership",
+                "corporate_actions",
+                "security_identifiers",
+                "entity_metadata_history",
+                "entities",
+                "calendar_overrides",
+                "exchange_calendar",
+            ):
+                if tbl in tables:
+                    conn.execute(text(f"DELETE FROM {tbl}"))
+            conn.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
+        engine.dispose()
+
         cfg = Config("alembic.ini")
         command.downgrade(cfg, "base")
         command.upgrade(cfg, "head")

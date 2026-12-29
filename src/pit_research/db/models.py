@@ -311,6 +311,9 @@ class UniverseMembership(Base):
     )
     market: Mapped[str] = mapped_column(String(8), nullable=False)
     membership_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    membership_basis: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="SELECTED_RESEARCH_SAMPLE"
+    )
     reason: Mapped[str] = mapped_column(String(255), nullable=False)
     valid_from: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     valid_to: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
@@ -328,6 +331,11 @@ class UniverseMembership(Base):
         CheckConstraint(
             "membership_status IN ('INCLUDED', 'DELISTED', 'EXCLUDED')",
             name="ck_universe_status",
+        ),
+        CheckConstraint(
+            "membership_basis IN ('CURRENT_INDEX_CONSTITUENT', 'HISTORICAL_INDEX_CONSTITUENT', "
+            "'SELECTED_RESEARCH_SAMPLE')",
+            name="ck_universe_basis",
         ),
         Index("ix_universe_lookup", "universe_name", "market", "entity_id", "valid_from"),
     )

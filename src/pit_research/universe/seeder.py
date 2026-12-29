@@ -149,6 +149,8 @@ def _resolve_existing_entity_id(
     source_provider: str,
     source_record_id: str,
     default_eid: UUID,
+    ticker: str | None = None,
+    exchange: str | None = None,
 ) -> UUID:
     if cik10:
         found = session.execute(select(Entity.entity_id).where(Entity.cik == cik10)).scalar_one_or_none()
@@ -160,7 +162,21 @@ def _resolve_existing_entity_id(
             Entity.source_record_id == source_record_id,
         )
     ).scalar_one_or_none()
-    return found if found is not None else default_eid
+    if found is not None:
+        return found
+    if ticker and exchange:
+        found_ident = (
+            session.execute(
+                select(SecurityIdentifier.entity_id)
+                .where(SecurityIdentifier.ticker == ticker, SecurityIdentifier.exchange == exchange)
+                .order_by(SecurityIdentifier.valid_to.is_(None).desc(), SecurityIdentifier.valid_from.desc())
+            )
+            .scalars()
+            .first()
+        )
+        if found_ident is not None:
+            return found_ident
+    return default_eid
 
 
 def fetch_sec_ticker_to_cik_map(
@@ -233,6 +249,8 @@ def seed_live_universe(
                 source_provider="sec_edgar",
                 source_record_id=f"CIK{cik10}",
                 default_eid=deterministic_id(f"sec:cik:{cik10}"),
+                ticker=primary_ticker,
+                exchange=primary_exchange,
             )
             entity_rows.append(
                 {
@@ -395,6 +413,8 @@ def seed_live_universe(
             source_provider="yfinance",
             source_record_id=in_target.yahoo_symbol,
             default_eid=deterministic_id(f"yf:in:{in_target.yahoo_symbol}"),
+            ticker=nse_ticker,
+            exchange=in_target.exchange,
         )
         entity_rows.append(
             {
@@ -511,28 +531,51 @@ def seed_live_universe(
         )
     )
 
-    meta_stmt = mysql_insert(EntityMetadataHistory).values(meta_rows)
-    session.execute(
-        meta_stmt.on_duplicate_key_update(
-            legal_name=meta_stmt.inserted.legal_name,
-            listing_status=meta_stmt.inserted.listing_status,
-            valid_to=meta_stmt.inserted.valid_to,
-            raw_payload_ref=meta_stmt.inserted.raw_payload_ref,
-            retrieved_at_utc=meta_stmt.inserted.retrieved_at_utc,
-            processing_version=meta_stmt.inserted.processing_version,
+    all_seeder_eids = [r["entity_id"] for r in entity_rows]
+    existing_meta_eids = set(
+        session.execute(
+            select(EntityMetadataHistory.entity_id).where(
+                EntityMetadataHistory.entity_id.in_(all_seeder_eids),
+                EntityMetadataHistory.id.notin_([r["id"] for r in meta_rows]),
+            )
         )
+        .scalars()
+        .all()
     )
+    meta_rows_to_upsert = [r for r in meta_rows if r["entity_id"] not in existing_meta_eids]
+    if meta_rows_to_upsert:
+        meta_stmt = mysql_insert(EntityMetadataHistory).values(meta_rows_to_upsert)
+        session.execute(
+            meta_stmt.on_duplicate_key_update(
+                legal_name=meta_stmt.inserted.legal_name,
+                listing_status=meta_stmt.inserted.listing_status,
+                valid_to=meta_stmt.inserted.valid_to,
+                raw_payload_ref=meta_stmt.inserted.raw_payload_ref,
+                retrieved_at_utc=meta_stmt.inserted.retrieved_at_utc,
+                processing_version=meta_stmt.inserted.processing_version,
+            )
+        )
 
-    id_stmt = mysql_insert(SecurityIdentifier).values(id_rows)
-    session.execute(
-        id_stmt.on_duplicate_key_update(
-            ticker=id_stmt.inserted.ticker,
-            cik=id_stmt.inserted.cik,
-            valid_to=id_stmt.inserted.valid_to,
-            raw_payload_ref=id_stmt.inserted.raw_payload_ref,
-            processing_version=id_stmt.inserted.processing_version,
-        )
+    existing_id_pairs = set(
+        session.execute(
+            select(SecurityIdentifier.entity_id, SecurityIdentifier.exchange).where(
+                SecurityIdentifier.entity_id.in_(all_seeder_eids),
+                SecurityIdentifier.identifier_id.notin_([r["identifier_id"] for r in id_rows]),
+            )
+        ).all()
     )
+    id_rows_to_upsert = [r for r in id_rows if (r["entity_id"], r["exchange"]) not in existing_id_pairs]
+    if id_rows_to_upsert:
+        id_stmt = mysql_insert(SecurityIdentifier).values(id_rows_to_upsert)
+        session.execute(
+            id_stmt.on_duplicate_key_update(
+                ticker=id_stmt.inserted.ticker,
+                cik=id_stmt.inserted.cik,
+                valid_to=id_stmt.inserted.valid_to,
+                raw_payload_ref=id_stmt.inserted.raw_payload_ref,
+                processing_version=id_stmt.inserted.processing_version,
+            )
+        )
 
     mem_stmt = mysql_insert(UniverseMembership).values(mem_rows)
     session.execute(
