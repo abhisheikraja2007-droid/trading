@@ -28,6 +28,9 @@ class EntitySeed:
     entity_id: UUID
     entity_type: str
     primary_country: str
+    legal_name: str
+    sector: str | None
+    status: str
     cik: str | None
     isin: str | None
     cin: str | None
@@ -58,11 +61,14 @@ class MetadataSeed:
 
 @dataclass(frozen=True, slots=True)
 class IdentifierSeed:
-    id: UUID
+    identifier_id: UUID
     entity_id: UUID
     exchange: str
     id_type: str
     id_value: str
+    ticker: str | None
+    isin: str | None
+    cik: str | None
     valid_from: datetime
     valid_to: datetime | None
     source_provider: str
@@ -102,30 +108,37 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     metadata_history: list[MetadataSeed] = []
     identifiers: list[IdentifierSeed] = []
     memberships: list[MembershipSeed] = []
+    entity_lookup: dict[UUID, EntitySeed] = {}
 
     def add_entity(
         slug: str,
         entity_type: str,
         country: str,
+        legal_name: str,
+        sector: str | None = None,
+        status: str = "ACTIVE",
         cik: str | None = None,
         isin: str | None = None,
         cin: str | None = None,
         provider: str = "sandbox_registry_v1",
     ) -> UUID:
         eid = deterministic_id(f"entity:{slug}")
-        entities.append(
-            EntitySeed(
-                entity_id=eid,
-                entity_type=entity_type,
-                primary_country=country,
-                cik=cik,
-                isin=isin,
-                cin=cin,
-                source_provider=provider,
-                source_record_id=slug,
-                raw_payload_ref=f"seed://universe/{slug}",
-            )
+        seed = EntitySeed(
+            entity_id=eid,
+            entity_type=entity_type,
+            primary_country=country,
+            legal_name=legal_name,
+            sector=sector,
+            status=status,
+            cik=cik,
+            isin=isin,
+            cin=cin,
+            source_provider=provider,
+            source_record_id=slug,
+            raw_payload_ref=f"seed://universe/{slug}",
         )
+        entities.append(seed)
+        entity_lookup[eid] = seed
         return eid
 
     def add_meta(
@@ -174,13 +187,17 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
         valid_to: datetime | None,
     ) -> None:
         vf, vt = validate_half_open_interval(valid_from, valid_to)
+        ent = entity_lookup[eid]
         identifiers.append(
             IdentifierSeed(
-                id=deterministic_id(f"ident:{slug}:{exchange}:{id_type}:{id_value}:{vf.isoformat()}"),
+                identifier_id=deterministic_id(f"ident:{slug}:{exchange}:{id_type}:{id_value}:{vf.isoformat()}"),
                 entity_id=eid,
                 exchange=exchange,
                 id_type=id_type,
                 id_value=id_value,
+                ticker=id_value,
+                isin=ent.isin,
+                cik=ent.cik,
                 valid_from=vf,
                 valid_to=vt,
                 source_provider="sandbox_registry_v1",
@@ -215,14 +232,15 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
             )
         )
 
-    # US & India Benchmarks
-    spy = add_entity("us_bench_spy", "ETF", "US", cik="0000884394", isin="US78462F1030")
+    spy = add_entity(
+        "us_bench_spy", "ETF", "US", "SPDR S&P 500 ETF Trust", sector="Index", cik="0000884394", isin="US78462F1030"
+    )
     add_meta(
         "us_bench_spy", spy, "SPDR S&P 500 ETF Trust", "XNYS", "USD", _utc(1993, 1, 22, 14, 30), None, sector="Index"
     )
     add_ident("us_bench_spy", spy, "XNYS", "TICKER", "SPY", _utc(1993, 1, 22, 14, 30), None)
 
-    nifty = add_entity("in_bench_nifty50", "INDEX", "IN", isin=None)
+    nifty = add_entity("in_bench_nifty50", "INDEX", "IN", "NIFTY 50 Index", sector="Index", isin=None)
     add_meta(
         "in_bench_nifty50",
         nifty,
@@ -236,21 +254,31 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     )
     add_ident("in_bench_nifty50", nifty, "XNSE", "NSE_SYMBOL", "^NSEI", _utc(1996, 4, 22, 3, 45), None)
 
-    # US Active Equities
-    aapl = add_entity("us_aapl", "EQUITY", "US", cik="0000320193", isin="US0378331005")
+    aapl = add_entity(
+        "us_aapl", "EQUITY", "US", "Apple Inc.", sector="Technology", cik="0000320193", isin="US0378331005"
+    )
     add_meta("us_aapl", aapl, "Apple Inc.", "XNAS", "USD", _utc(2007, 1, 9, 14, 30), None, sector="Technology")
     add_ident("us_aapl", aapl, "XNAS", "TICKER", "AAPL", _utc(1980, 12, 12, 14, 30), None)
     add_member("us_aapl", aapl, "US", "INCLUDED", "Large-cap US baseline", _utc(2015, 1, 1), None)
 
-    msft = add_entity("us_msft", "EQUITY", "US", cik="0000789019", isin="US5949181045")
+    msft = add_entity(
+        "us_msft", "EQUITY", "US", "Microsoft Corporation", sector="Technology", cik="0000789019", isin="US5949181045"
+    )
     add_meta(
         "us_msft", msft, "Microsoft Corporation", "XNAS", "USD", _utc(1986, 3, 13, 14, 30), None, sector="Technology"
     )
     add_ident("us_msft", msft, "XNAS", "TICKER", "MSFT", _utc(1986, 3, 13, 14, 30), None)
     add_member("us_msft", msft, "US", "INCLUDED", "Large-cap US baseline", _utc(2015, 1, 1), None)
 
-    # US Name + Ticker Change (Facebook -> Meta Platforms)
-    meta = add_entity("us_meta", "EQUITY", "US", cik="0001326801", isin="US30303M1027")
+    meta = add_entity(
+        "us_meta",
+        "EQUITY",
+        "US",
+        "Meta Platforms, Inc.",
+        sector="Communication Services",
+        cik="0001326801",
+        isin="US30303M1027",
+    )
     add_meta(
         "us_meta",
         meta,
@@ -275,8 +303,16 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     add_ident("us_meta", meta, "XNAS", "TICKER", "META", _utc(2022, 6, 9, 13, 30), None)
     add_member("us_meta", meta, "US", "INCLUDED", "Large-cap US with historical rename", _utc(2015, 1, 1), None)
 
-    # US Delisted / Acquired (Twitter, Inc.)
-    twtr = add_entity("us_twtr", "EQUITY", "US", cik="0001418091", isin="US90184L1026")
+    twtr = add_entity(
+        "us_twtr",
+        "EQUITY",
+        "US",
+        "Twitter, Inc.",
+        sector="Communication Services",
+        status="DELISTED",
+        cik="0001418091",
+        isin="US90184L1026",
+    )
     add_meta(
         "us_twtr",
         twtr,
@@ -312,8 +348,16 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
         None,
     )
 
-    # US Failed / Delisted Bank (SVB Financial Group)
-    sivb = add_entity("us_sivb", "EQUITY", "US", cik="0000719739", isin="US78486Q1013")
+    sivb = add_entity(
+        "us_sivb",
+        "EQUITY",
+        "US",
+        "SVB Financial Group",
+        sector="Financials",
+        status="DELISTED",
+        cik="0000719739",
+        isin="US78486Q1013",
+    )
     add_meta(
         "us_sivb",
         sivb,
@@ -349,8 +393,15 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     )
     add_member("us_sivb", sivb, "US", "DELISTED", "Delisted from Nasdaq", _utc(2023, 3, 28, 13, 30), None)
 
-    # India Active Equities
-    reliance = add_entity("in_reliance", "EQUITY", "IN", isin="INE002A01018", cin="L17110MH1973PLC019786")
+    reliance = add_entity(
+        "in_reliance",
+        "EQUITY",
+        "IN",
+        "Reliance Industries Limited",
+        sector="Energy",
+        isin="INE002A01018",
+        cin="L17110MH1973PLC019786",
+    )
     add_meta(
         "in_reliance",
         reliance,
@@ -366,7 +417,15 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     add_ident("in_reliance", reliance, "XBOM", "BSE_SCRIP", "500325", _utc(1995, 1, 1, 3, 45), None)
     add_member("in_reliance", reliance, "IN", "INCLUDED", "NIFTY 50 Indian baseline", _utc(2015, 1, 1), None)
 
-    tcs = add_entity("in_tcs", "EQUITY", "IN", isin="INE467B01029", cin="L22210MH1995PLC084781")
+    tcs = add_entity(
+        "in_tcs",
+        "EQUITY",
+        "IN",
+        "Tata Consultancy Services Limited",
+        sector="Information Technology",
+        isin="INE467B01029",
+        cin="L22210MH1995PLC084781",
+    )
     add_meta(
         "in_tcs",
         tcs,
@@ -382,7 +441,15 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     add_ident("in_tcs", tcs, "XBOM", "BSE_SCRIP", "532540", _utc(2004, 8, 25, 3, 45), None)
     add_member("in_tcs", tcs, "IN", "INCLUDED", "NIFTY 50 Indian baseline", _utc(2015, 1, 1), None)
 
-    hdfcbank = add_entity("in_hdfcbank", "EQUITY", "IN", isin="INE040A01034", cin="L65920MH1994PLC080618")
+    hdfcbank = add_entity(
+        "in_hdfcbank",
+        "EQUITY",
+        "IN",
+        "HDFC Bank Limited",
+        sector="Financials",
+        isin="INE040A01034",
+        cin="L65920MH1994PLC080618",
+    )
     add_meta(
         "in_hdfcbank",
         hdfcbank,
@@ -398,8 +465,16 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     add_ident("in_hdfcbank", hdfcbank, "XBOM", "BSE_SCRIP", "500180", _utc(1995, 5, 19, 3, 45), None)
     add_member("in_hdfcbank", hdfcbank, "IN", "INCLUDED", "NIFTY 50 Indian baseline", _utc(2015, 1, 1), None)
 
-    # India Merged / Delisted Entities (HDFC Ltd & Mindtree)
-    hdfc = add_entity("in_hdfc", "EQUITY", "IN", isin="INE001A01036", cin="L70100MH1977PLC019916")
+    hdfc = add_entity(
+        "in_hdfc",
+        "EQUITY",
+        "IN",
+        "Housing Development Finance Corporation Limited",
+        sector="Financials",
+        status="MERGED",
+        isin="INE001A01036",
+        cin="L70100MH1977PLC019916",
+    )
     add_meta(
         "in_hdfc",
         hdfc,
@@ -438,7 +513,16 @@ def build_sandbox_universe_spec(universe_name: str = SANDBOX_UNIVERSE_NAME) -> S
     )
     add_member("in_hdfc", hdfc, "IN", "DELISTED", "Merged into HDFC Bank Limited", _utc(2023, 7, 13, 3, 45), None)
 
-    mindtree = add_entity("in_mindtree", "EQUITY", "IN", isin="INE018I01017", cin="L72200KA1999PLC025564")
+    mindtree = add_entity(
+        "in_mindtree",
+        "EQUITY",
+        "IN",
+        "Mindtree Limited",
+        sector="Information Technology",
+        status="MERGED",
+        isin="INE018I01017",
+        cin="L72200KA1999PLC025564",
+    )
     add_meta(
         "in_mindtree",
         mindtree,
@@ -501,15 +585,12 @@ def verify_spec_temporal_integrity(spec: SandboxUniverseSpec) -> None:
     for eid, ivs in meta_by_entity.items():
         _assert_no_overlaps(ivs, f"entity_metadata:{eid}")
 
-    id_by_entity: dict[tuple[UUID, str, str], list[tuple[datetime, datetime | None]]] = {}
-    id_by_symbol: dict[tuple[str, str, str], list[tuple[datetime, datetime | None]]] = {}
+    id_by_entity: dict[tuple[UUID, str], list[tuple[datetime, datetime | None]]] = {}
+    id_by_symbol: dict[tuple[str, str], list[tuple[datetime, datetime | None]]] = {}
     for ident in spec.identifiers:
-        id_by_entity.setdefault((ident.entity_id, ident.exchange, ident.id_type), []).append(
-            (ident.valid_from, ident.valid_to)
-        )
-        id_by_symbol.setdefault((ident.exchange, ident.id_type, ident.id_value), []).append(
-            (ident.valid_from, ident.valid_to)
-        )
+        id_by_entity.setdefault((ident.entity_id, ident.exchange), []).append((ident.valid_from, ident.valid_to))
+        if ident.ticker is not None:
+            id_by_symbol.setdefault((ident.exchange, ident.ticker), []).append((ident.valid_from, ident.valid_to))
     for eid_key, ivs in id_by_entity.items():
         _assert_no_overlaps(ivs, f"entity_ident:{eid_key}")
     for sym_key, ivs in id_by_symbol.items():
@@ -553,10 +634,15 @@ def seed_sandbox_universe(
             "entity_id": e.entity_id,
             "entity_type": e.entity_type,
             "primary_country": e.primary_country,
+            "legal_name": e.legal_name,
+            "country": e.primary_country,
+            "sector": e.sector,
+            "status": e.status,
             "cik": e.cik,
             "isin": e.isin,
             "cin": e.cin,
             "created_at_utc": SEED_RETRIEVED_AT,
+            "updated_at": SEED_RETRIEVED_AT,
             "source_provider": e.source_provider,
             "source_record_id": e.source_record_id,
             "retrieved_at_utc": SEED_RETRIEVED_AT,
@@ -568,6 +654,11 @@ def seed_sandbox_universe(
     ent_stmt = mysql_insert(Entity).values(entity_rows)
     session.execute(
         ent_stmt.on_duplicate_key_update(
+            legal_name=ent_stmt.inserted.legal_name,
+            country=ent_stmt.inserted.country,
+            sector=ent_stmt.inserted.sector,
+            status=ent_stmt.inserted.status,
+            updated_at=ent_stmt.inserted.updated_at,
             isin=ent_stmt.inserted.isin,
             cin=ent_stmt.inserted.cin,
             cik=ent_stmt.inserted.cik,
@@ -611,16 +702,17 @@ def seed_sandbox_universe(
 
     id_rows = [
         {
-            "id": i.id,
+            "identifier_id": i.identifier_id,
             "entity_id": i.entity_id,
+            "isin": i.isin,
+            "ticker": i.ticker,
+            "cik": i.cik,
             "exchange": i.exchange,
-            "id_type": i.id_type,
-            "id_value": i.id_value,
             "valid_from": i.valid_from,
             "valid_to": i.valid_to,
+            "created_at": SEED_RETRIEVED_AT,
             "source_provider": i.source_provider,
             "source_record_id": i.source_record_id,
-            "retrieved_at_utc": SEED_RETRIEVED_AT,
             "raw_payload_ref": i.raw_payload_ref,
             "processing_version": processing_version,
             "data_quality_status": "VERIFIED",
@@ -630,7 +722,9 @@ def seed_sandbox_universe(
     id_stmt = mysql_insert(SecurityIdentifier).values(id_rows)
     session.execute(
         id_stmt.on_duplicate_key_update(
-            id_value=id_stmt.inserted.id_value,
+            ticker=id_stmt.inserted.ticker,
+            isin=id_stmt.inserted.isin,
+            cik=id_stmt.inserted.cik,
             valid_to=id_stmt.inserted.valid_to,
             processing_version=id_stmt.inserted.processing_version,
         )

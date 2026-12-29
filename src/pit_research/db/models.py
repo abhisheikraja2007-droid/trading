@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    CHAR,
     JSON,
     BigInteger,
     Boolean,
@@ -34,12 +35,17 @@ class Entity(Base):
     entity_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
     entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
     primary_country: Mapped[str] = mapped_column(String(8), nullable=False)
+    legal_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    country: Mapped[str] = mapped_column(CHAR(2), nullable=False)
+    sector: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="ACTIVE")
     cik: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)
     isin: Mapped[str | None] = mapped_column(String(32), nullable=True)
     cin: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at_utc: Mapped[datetime] = mapped_column(
         UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
     )
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6))
     source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
     source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
     retrieved_at_utc: Mapped[datetime] = mapped_column(
@@ -51,7 +57,14 @@ class Entity(Base):
     __table_args__ = (
         CheckConstraint("entity_type IN ('EQUITY', 'ETF', 'INDEX')", name="ck_entities_type"),
         CheckConstraint("primary_country IN ('US', 'IN')", name="ck_entities_country"),
+        CheckConstraint(
+            "status IN ('ACTIVE', 'DELISTED', 'MERGED', 'ACQUIRED', 'SUSPENDED', 'RECONSTRUCTED')",
+            name="ck_entities_status",
+        ),
         UniqueConstraint("source_provider", "source_record_id", name="uq_entities_source"),
+        Index("ix_entities_country", "country"),
+        Index("ix_entities_sector", "sector"),
+        Index("ix_entities_status", "status"),
     )
 
 
@@ -102,32 +115,29 @@ class EntityMetadataHistory(Base):
 class SecurityIdentifier(Base):
     __tablename__ = "security_identifiers"
 
-    id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    identifier_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
     entity_id: Mapped[UUID] = mapped_column(
         UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
     )
+    isin: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ticker: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cik: Mapped[str | None] = mapped_column(String(32), nullable=True)
     exchange: Mapped[str] = mapped_column(String(16), nullable=False)
-    id_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    id_value: Mapped[str] = mapped_column(String(64), nullable=False)
     valid_from: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     valid_to: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6))
     source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
     source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
-    retrieved_at_utc: Mapped[datetime] = mapped_column(
-        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
-    )
     raw_payload_ref: Mapped[str] = mapped_column(Text, nullable=False)
     processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
     data_quality_status: Mapped[str] = mapped_column(String(32), nullable=False, default="VERIFIED")
 
     __table_args__ = (
         CheckConstraint("valid_to IS NULL OR valid_to > valid_from", name="ck_sec_id_interval"),
-        CheckConstraint(
-            "id_type IN ('TICKER', 'CUSIP', 'ISIN', 'FIGI', 'NSE_SYMBOL', 'BSE_SCRIP', 'CIK')",
-            name="ck_sec_id_type",
-        ),
-        Index("ix_sec_id_lookup", "exchange", "id_type", "id_value", "valid_from", "valid_to"),
-        Index("ix_sec_id_entity", "entity_id", "exchange", "id_type", "valid_from"),
+        Index("ix_sec_id_ticker_exch", "ticker", "exchange", "valid_from", "valid_to"),
+        Index("ix_sec_id_isin_exch", "isin", "exchange", "valid_from", "valid_to"),
+        Index("ix_sec_id_cik", "cik", "valid_from", "valid_to"),
+        Index("ix_sec_id_entity_exch", "entity_id", "exchange", "valid_from", "valid_to"),
     )
 
 
@@ -142,16 +152,23 @@ class CorporateAction(Base):
     ex_date: Mapped[date] = mapped_column(Date, nullable=False)
     record_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     pay_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    effective_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
-    announced_at_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    announced_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    effective_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    source_published_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    split_ratio: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
     ratio_numerator: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
     ratio_denominator: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
     cash_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
     currency: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    previous_entity_id: Mapped[UUID | None] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=True
+    )
+    successor_entity_id: Mapped[UUID | None] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=True
+    )
     adjustment_methodology: Mapped[str] = mapped_column(String(64), nullable=False)
     source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
     source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
-    source_published_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     source_timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     retrieved_at_utc: Mapped[datetime] = mapped_column(
         UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
@@ -159,11 +176,13 @@ class CorporateAction(Base):
     raw_payload_ref: Mapped[str] = mapped_column(Text, nullable=False)
     processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
     data_quality_status: Mapped[str] = mapped_column(String(32), nullable=False, default="VERIFIED")
+    metadata_json: Mapped[dict[str, Any]] = mapped_column("metadata", JSON, nullable=False, default=dict)
 
     __table_args__ = (
         CheckConstraint(
-            "action_type IN ('SPLIT', 'REVERSE_SPLIT', 'CASH_DIVIDEND', 'STOCK_DIVIDEND', "
-            "'BONUS', 'RIGHTS', 'MERGER', 'SPINOFF', 'DELISTING', 'SYMBOL_CHANGE')",
+            "action_type IN ('SPLIT', 'REVERSE_SPLIT', 'MERGER', 'DEMERGER', 'ACQUISITION', "
+            "'SPINOFF', 'FACE_VALUE_CHANGE', 'RECONSTRUCTION', 'RESTRUCTURING', 'CASH_DIVIDEND', "
+            "'STOCK_DIVIDEND', 'BONUS', 'RIGHTS', 'DELISTING', 'SYMBOL_CHANGE')",
             name="ck_corp_action_type",
         ),
         UniqueConstraint(
@@ -226,38 +245,43 @@ class CalendarOverride(Base):
     )
 
 
-class OhlcvDaily(Base):
-    __tablename__ = "ohlcv_daily"
+class EodPrice(Base):
+    __tablename__ = "eod_prices"
 
     entity_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True)
     exchange: Mapped[str] = mapped_column(String(16), primary_key=True)
-    trade_date: Mapped[date] = mapped_column(Date, primary_key=True)
-    adjustment_methodology: Mapped[str] = mapped_column(String(64), primary_key=True)
-    trade_ts_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(UtcDateTime(), primary_key=True)
+    adjustment_method: Mapped[str] = mapped_column(String(64), primary_key=True)
+    trade_date: Mapped[date] = mapped_column(Date, nullable=False)
     open: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
     high: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
     low: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
     close: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
-    adj_close: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
     volume: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    adjusted_close: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
+    split_factor: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
+    face_value: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
     currency: Mapped[str] = mapped_column(String(8), nullable=False)
     is_missing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
     source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
-    retrieved_at_utc: Mapped[datetime] = mapped_column(
-        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
-    )
+    retrieved_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6))
     raw_payload_ref: Mapped[str] = mapped_column(Text, nullable=False)
     processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
     data_quality_status: Mapped[str] = mapped_column(String(32), nullable=False, default="VERIFIED")
 
     __table_args__ = (
         CheckConstraint(
-            "adjustment_methodology IN ('RAW_UNADJUSTED', 'SPLIT_ONLY', 'SPLIT_AND_DIVIDEND_TOTAL_RETURN')",
-            name="ck_ohlcv_adjustment_method",
+            "adjustment_method IN ('RAW_UNADJUSTED', 'SPLIT_ONLY', 'SPLIT_AND_DIVIDEND_TOTAL_RETURN')",
+            name="ck_eod_adjustment_method",
         ),
-        Index("ix_ohlcv_entity_date", "entity_id", "trade_date"),
+        Index("ix_eod_entity_ts", "entity_id", "timestamp"),
+        Index("ix_eod_exchange_ts", "exchange", "timestamp"),
+        Index("ix_eod_entity_date", "entity_id", "trade_date"),
     )
+
+
+OhlcvDaily = EodPrice
 
 
 class UniverseMembership(Base):
@@ -302,8 +326,9 @@ class Filing(Base):
     market: Mapped[str] = mapped_column(String(8), nullable=False)
     exchange: Mapped[str] = mapped_column(String(16), nullable=False)
     filing_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    accession_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
     headline: Mapped[str | None] = mapped_column(Text, nullable=True)
-    period_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reporting_period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     source_published_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     source_timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
@@ -312,18 +337,17 @@ class Filing(Base):
     source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
     source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    retrieved_at_utc: Mapped[datetime] = mapped_column(
-        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
-    )
-    raw_payload_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6))
+    raw_payload_reference: Mapped[str] = mapped_column(Text, nullable=False)
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
-    data_quality_status: Mapped[str] = mapped_column(String(32), nullable=False, default="VERIFIED")
+    ingestion_status: Mapped[str] = mapped_column(String(32), nullable=False, default="VERIFIED")
 
     __table_args__ = (
         CheckConstraint("market IN ('US', 'IN')", name="ck_filings_market"),
         CheckConstraint("next_exec_session_open_utc >= published_at_utc", name="ck_filings_no_lookahead"),
         UniqueConstraint("source_provider", "source_record_id", name="uq_filings_idempotent"),
+        UniqueConstraint("source_provider", "accession_number", name="uq_filings_provider_accession"),
         Index("ix_filings_entity_exec", "entity_id", "next_exec_session_open_utc"),
         Index("ix_filings_type_pub", "filing_type", "published_at_utc"),
     )

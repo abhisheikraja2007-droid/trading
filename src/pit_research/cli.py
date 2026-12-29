@@ -87,11 +87,11 @@ def ingest_us(lookback_days: int = 400) -> None:
                 .scalars()
                 .first()
             )
-            if ident is None:
+            if ident is None or not ident.ticker:
                 continue
             bars, actions, issues = price_provider.fetch_daily_history(
                 entity_id=ent.entity_id,
-                symbol=ident.id_value,
+                symbol=ident.ticker,
                 exchange=ident.exchange,
                 currency="USD",
                 start_date=start_d,
@@ -108,9 +108,9 @@ def ingest_us(lookback_days: int = 400) -> None:
                 )
                 for f in filings:
                     upsert_filing(session, f.model_dump())
-                typer.echo(f"{ident.id_value}: bars={len(bars)}, filings={len(filings)}, status={res.status}")
+                typer.echo(f"{ident.ticker}: bars={len(bars)}, filings={len(filings)}, status={res.status}")
             else:
-                typer.echo(f"{ident.id_value}: bars={len(bars)}, issues={len(issues)}")
+                typer.echo(f"{ident.ticker}: bars={len(bars)}, issues={len(issues)}")
 
 
 @app.command("ingest-in")
@@ -136,10 +136,10 @@ def ingest_in(lookback_days: int = 400) -> None:
                 .scalars()
                 .all()
             )
-            nse_id = next((i for i in idents if i.id_type == "NSE_SYMBOL"), None)
-            bse_id = next((i for i in idents if i.id_type == "BSE_SCRIP"), None)
-            if nse_id is not None:
-                yf_symbol = nse_id.id_value if nse_id.id_value.startswith("^") else f"{nse_id.id_value}.NS"
+            nse_id = next((i for i in idents if i.exchange == "XNSE"), None)
+            bse_id = next((i for i in idents if i.exchange == "XBOM"), None)
+            if nse_id is not None and nse_id.ticker:
+                yf_symbol = nse_id.ticker if nse_id.ticker.startswith("^") else f"{nse_id.ticker}.NS"
                 bars, actions, res = worker.fetch_yahoo_ohlcv_fallback(
                     entity_id=ent.entity_id,
                     yahoo_symbol=yf_symbol,
@@ -150,10 +150,10 @@ def ingest_in(lookback_days: int = 400) -> None:
                 upsert_ohlcv_batch(session, [b.model_dump() for b in bars])
                 upsert_corporate_actions(session, [a.model_dump() for a in actions])
                 typer.echo(f"{yf_symbol}: bars={len(bars)}, actions={len(actions)}, status={res.status}")
-            if bse_id is not None:
+            if bse_id is not None and bse_id.ticker:
                 filings, ann_res = worker.fetch_bse_announcements(
                     entity_id=ent.entity_id,
-                    scrip_code=bse_id.id_value,
+                    scrip_code=bse_id.ticker,
                     start_date=start_d,
                     end_date=end_d,
                 )
@@ -172,12 +172,12 @@ def ingest_in(lookback_days: int = 400) -> None:
                                 "check_name": "bse_corporate_announcements_fetch",
                                 "severity": "WARNING",
                                 "status": ann_res.status,
-                                "details": {"scrip_code": bse_id.id_value, "issues": ann_res.issues},
+                                "details": {"scrip_code": bse_id.ticker, "issues": ann_res.issues},
                                 "source_provider": "bse_india",
                             }
                         ],
                     )
-                typer.echo(f"BSE:{bse_id.id_value}: filings={len(filings)}, status={ann_res.status}")
+                typer.echo(f"BSE:{bse_id.ticker}: filings={len(filings)}, status={ann_res.status}")
 
 
 @app.command("verify-dq")

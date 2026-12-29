@@ -60,7 +60,8 @@ def test_sec_edgar_parsing_and_blocked_handling(tmp_path: Path) -> None:
     assert f_post.published_at_utc == datetime(2025, 1, 30, 21, 30, 15, tzinfo=UTC)
     assert f_post.next_exec_session_date == date(2025, 1, 31)
     assert f_post.next_exec_session_open_utc == datetime(2025, 1, 31, 14, 30, tzinfo=UTC)
-    assert f_post.period_end_date == date(2024, 12, 28)
+    assert f_post.reporting_period_end == date(2024, 12, 28)
+    assert f_post.accession_number == "0000320193-25-000010"
 
     # 2025-02-03 13:00Z is 08:00 EST (pre-market) -> executes same morning 2025-02-03 14:30Z
     f_pre = filings[1]
@@ -130,17 +131,17 @@ def test_data_quality_verifier_flags_missing_and_invalid_bars(tmp_path: Path) ->
             entity_id=eid,
             exchange="XNYS",
             trade_date=date(2025, 1, 30),
-            trade_ts_utc=now,
+            timestamp=now,
             open=Decimal("100"),
             high=Decimal("95"),
             low=Decimal("102"),
             close=Decimal("100"),
             currency="USD",
-            adjustment_methodology="RAW_UNADJUSTED",
+            adjustment_method="RAW_UNADJUSTED",
             is_missing=False,
             source_provider="test",
             source_record_id="bad-1",
-            retrieved_at_utc=now,
+            retrieved_at=now,
             raw_payload_ref="test://1",
             processing_version="0.1.0",
         ),
@@ -148,13 +149,13 @@ def test_data_quality_verifier_flags_missing_and_invalid_bars(tmp_path: Path) ->
             entity_id=eid,
             exchange="XNYS",
             trade_date=date(2025, 1, 31),
-            trade_ts_utc=now,
+            timestamp=now,
             currency="USD",
-            adjustment_methodology="RAW_UNADJUSTED",
+            adjustment_method="RAW_UNADJUSTED",
             is_missing=True,
             source_provider="test",
             source_record_id="miss-1",
-            retrieved_at_utc=now,
+            retrieved_at=now,
             raw_payload_ref="test://2",
             processing_version="0.1.0",
         ),

@@ -12,8 +12,8 @@ from pit_research.db.models import (
     DataQualityAudit,
     Entity,
     EntityMetadataHistory,
+    EodPrice,
     Filing,
-    OhlcvDaily,
     SecurityIdentifier,
     UniverseMembership,
 )
@@ -24,6 +24,11 @@ def upsert_entity(session: Session, row: dict[str, Any]) -> UUID:
     payload = {"entity_id": row.get("entity_id") or uuid4(), **row}
     base_stmt = mysql_insert(Entity).values(**payload)
     stmt = base_stmt.on_duplicate_key_update(
+        legal_name=base_stmt.inserted.legal_name,
+        country=base_stmt.inserted.country,
+        sector=base_stmt.inserted.sector,
+        status=base_stmt.inserted.status,
+        updated_at=base_stmt.inserted.updated_at,
         isin=base_stmt.inserted.isin,
         cin=base_stmt.inserted.cin,
         cik=base_stmt.inserted.cik,
@@ -77,22 +82,33 @@ def upsert_corporate_actions(session: Session, rows: Sequence[dict[str, Any]]) -
         return 0
     total = 0
     for offset in range(0, len(rows), 500):
-        chunk = [{"action_id": r.get("action_id") or uuid4(), **r} for r in rows[offset : offset + 500]]
+        chunk = [
+            {
+                "action_id": r.get("action_id") or uuid4(),
+                "metadata_json": r.get("metadata_json", {}),
+                **r,
+            }
+            for r in rows[offset : offset + 500]
+        ]
         base_stmt = mysql_insert(CorporateAction).values(chunk)
         stmt = base_stmt.on_duplicate_key_update(
             record_date=base_stmt.inserted.record_date,
             pay_date=base_stmt.inserted.pay_date,
-            effective_at_utc=base_stmt.inserted.effective_at_utc,
-            announced_at_utc=base_stmt.inserted.announced_at_utc,
+            announced_at=base_stmt.inserted.announced_at,
+            effective_at=base_stmt.inserted.effective_at,
+            split_ratio=base_stmt.inserted.split_ratio,
             ratio_numerator=base_stmt.inserted.ratio_numerator,
             ratio_denominator=base_stmt.inserted.ratio_denominator,
             cash_amount=base_stmt.inserted.cash_amount,
             currency=base_stmt.inserted.currency,
+            previous_entity_id=base_stmt.inserted.previous_entity_id,
+            successor_entity_id=base_stmt.inserted.successor_entity_id,
             adjustment_methodology=base_stmt.inserted.adjustment_methodology,
             retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
             raw_payload_ref=base_stmt.inserted.raw_payload_ref,
             processing_version=base_stmt.inserted.processing_version,
             data_quality_status=base_stmt.inserted.data_quality_status,
+            metadata=base_stmt.inserted["metadata"],
         )
         result = cast(CursorResult[Any], session.execute(stmt))
         total += int(result.rowcount or 0)
@@ -105,19 +121,21 @@ def upsert_ohlcv_batch(session: Session, rows: Sequence[dict[str, Any]]) -> int:
     total = 0
     for offset in range(0, len(rows), 500):
         chunk = list(rows[offset : offset + 500])
-        base_stmt = mysql_insert(OhlcvDaily).values(chunk)
+        base_stmt = mysql_insert(EodPrice).values(chunk)
         stmt = base_stmt.on_duplicate_key_update(
-            trade_ts_utc=base_stmt.inserted.trade_ts_utc,
+            trade_date=base_stmt.inserted.trade_date,
             open=base_stmt.inserted.open,
             high=base_stmt.inserted.high,
             low=base_stmt.inserted.low,
             close=base_stmt.inserted.close,
-            adj_close=base_stmt.inserted.adj_close,
+            adjusted_close=base_stmt.inserted.adjusted_close,
+            split_factor=base_stmt.inserted.split_factor,
+            face_value=base_stmt.inserted.face_value,
             volume=base_stmt.inserted.volume,
             is_missing=base_stmt.inserted.is_missing,
             source_provider=base_stmt.inserted.source_provider,
             source_record_id=base_stmt.inserted.source_record_id,
-            retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
+            retrieved_at=base_stmt.inserted.retrieved_at,
             raw_payload_ref=base_stmt.inserted.raw_payload_ref,
             processing_version=base_stmt.inserted.processing_version,
             data_quality_status=base_stmt.inserted.data_quality_status,
@@ -131,19 +149,20 @@ def upsert_filing(session: Session, row: dict[str, Any]) -> UUID:
     payload = {"filing_id": row.get("filing_id") or uuid4(), **row}
     base_stmt = mysql_insert(Filing).values(**payload)
     stmt = base_stmt.on_duplicate_key_update(
+        accession_number=base_stmt.inserted.accession_number,
         headline=base_stmt.inserted.headline,
-        period_end_date=base_stmt.inserted.period_end_date,
+        reporting_period_end=base_stmt.inserted.reporting_period_end,
         source_published_at=base_stmt.inserted.source_published_at,
         source_timezone=base_stmt.inserted.source_timezone,
         published_at_utc=base_stmt.inserted.published_at_utc,
         next_exec_session_open_utc=base_stmt.inserted.next_exec_session_open_utc,
         next_exec_session_date=base_stmt.inserted.next_exec_session_date,
         source_url=base_stmt.inserted.source_url,
-        retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
-        raw_payload_ref=base_stmt.inserted.raw_payload_ref,
+        retrieved_at=base_stmt.inserted.retrieved_at,
+        raw_payload_reference=base_stmt.inserted.raw_payload_reference,
         payload_sha256=base_stmt.inserted.payload_sha256,
         processing_version=base_stmt.inserted.processing_version,
-        data_quality_status=base_stmt.inserted.data_quality_status,
+        ingestion_status=base_stmt.inserted.ingestion_status,
     )
     session.execute(stmt)
     return session.execute(
@@ -166,16 +185,21 @@ def record_dq_audits(session: Session, rows: Sequence[dict[str, Any]]) -> None:
 def resolve_identifier_as_of(
     session: Session,
     exchange: str,
-    id_type: str,
     id_value: str,
     query_ts_utc: datetime,
+    id_type: str = "TICKER",
 ) -> SecurityIdentifier | None:
     q = ensure_utc(query_ts_utc)
+    if id_type == "ISIN":
+        col_filter = SecurityIdentifier.isin == id_value
+    elif id_type == "CIK":
+        col_filter = SecurityIdentifier.cik == id_value
+    else:
+        col_filter = SecurityIdentifier.ticker == id_value
     stmt = select(SecurityIdentifier).where(
         and_(
             SecurityIdentifier.exchange == exchange,
-            SecurityIdentifier.id_type == id_type,
-            SecurityIdentifier.id_value == id_value,
+            col_filter,
             SecurityIdentifier.valid_from <= q,
             or_(SecurityIdentifier.valid_to.is_(None), q < SecurityIdentifier.valid_to),
         )
@@ -223,19 +247,19 @@ def get_ohlcv_series(
     exchange: str,
     start_date: date,
     end_date: date,
-    adjustment_methodology: str = "SPLIT_AND_DIVIDEND_TOTAL_RETURN",
-) -> list[OhlcvDaily]:
+    adjustment_method: str = "SPLIT_AND_DIVIDEND_TOTAL_RETURN",
+) -> list[EodPrice]:
     stmt = (
-        select(OhlcvDaily)
+        select(EodPrice)
         .where(
             and_(
-                OhlcvDaily.entity_id == entity_id,
-                OhlcvDaily.exchange == exchange,
-                OhlcvDaily.adjustment_methodology == adjustment_methodology,
-                OhlcvDaily.trade_date >= start_date,
-                OhlcvDaily.trade_date <= end_date,
+                EodPrice.entity_id == entity_id,
+                EodPrice.exchange == exchange,
+                EodPrice.adjustment_method == adjustment_method,
+                EodPrice.trade_date >= start_date,
+                EodPrice.trade_date <= end_date,
             )
         )
-        .order_by(OhlcvDaily.trade_date.asc())
+        .order_by(EodPrice.trade_date.asc())
     )
     return list(session.execute(stmt).scalars().all())

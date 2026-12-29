@@ -54,8 +54,9 @@ class IngestedFiling(BaseModel):
     market: str
     exchange: str
     filing_type: str
+    accession_number: str | None = None
     headline: str | None = None
-    period_end_date: date | None = None
+    reporting_period_end: date | None = None
     source_published_at: datetime
     source_timezone: str
     published_at_utc: datetime
@@ -64,17 +65,17 @@ class IngestedFiling(BaseModel):
     source_provider: str
     source_record_id: str
     source_url: str | None = None
-    retrieved_at_utc: datetime
-    raw_payload_ref: str
+    retrieved_at: datetime
+    raw_payload_reference: str
     payload_sha256: str
     processing_version: str
-    data_quality_status: str = "VERIFIED"
+    ingestion_status: str = "VERIFIED"
 
     @field_validator(
         "source_published_at",
         "published_at_utc",
         "next_exec_session_open_utc",
-        "retrieved_at_utc",
+        "retrieved_at",
     )
     @classmethod
     def _validate_tz_aware(cls, val: datetime) -> datetime:
@@ -85,24 +86,26 @@ class IngestedOhlcvBar(BaseModel):
     entity_id: UUID
     exchange: str
     trade_date: date
-    trade_ts_utc: datetime
+    timestamp: datetime
     open: Decimal | None = None
     high: Decimal | None = None
     low: Decimal | None = None
     close: Decimal | None = None
-    adj_close: Decimal | None = None
+    adjusted_close: Decimal | None = None
+    split_factor: Decimal | None = None
+    face_value: Decimal | None = None
     volume: int | None = None
     currency: str
-    adjustment_methodology: str
+    adjustment_method: str
     is_missing: bool = False
     source_provider: str
     source_record_id: str
-    retrieved_at_utc: datetime
+    retrieved_at: datetime
     raw_payload_ref: str
     processing_version: str
     data_quality_status: str = "VERIFIED"
 
-    @field_validator("trade_ts_utc", "retrieved_at_utc")
+    @field_validator("timestamp", "retrieved_at")
     @classmethod
     def _validate_tz_aware(cls, val: datetime) -> datetime:
         return ensure_utc(val)
@@ -114,21 +117,25 @@ class IngestedCorporateAction(BaseModel):
     ex_date: date
     record_date: date | None = None
     pay_date: date | None = None
-    effective_at_utc: datetime
-    announced_at_utc: datetime | None = None
+    announced_at: datetime | None = None
+    effective_at: datetime
+    source_published_at: datetime
+    split_ratio: Decimal | None = None
     ratio_numerator: Decimal | None = None
     ratio_denominator: Decimal | None = None
     cash_amount: Decimal | None = None
     currency: str | None = None
+    previous_entity_id: UUID | None = None
+    successor_entity_id: UUID | None = None
     adjustment_methodology: str
     source_provider: str
     source_record_id: str
-    source_published_at: datetime
     source_timezone: str
     retrieved_at_utc: datetime
     raw_payload_ref: str
     processing_version: str
     data_quality_status: str = "VERIFIED"
+    metadata_json: dict[str, Any] = Field(default_factory=dict)
 
 
 class IngestionResult(BaseModel):

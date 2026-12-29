@@ -99,7 +99,7 @@ class IndiaMarketWorker:
                     exchange="XBOM",
                     filing_type=category,
                     headline=headline,
-                    period_end_date=None,
+                    reporting_period_end=None,
                     source_published_at=pub_utc.astimezone(IST),
                     source_timezone="Asia/Kolkata",
                     published_at_utc=pub_utc,
@@ -108,11 +108,11 @@ class IndiaMarketWorker:
                     source_provider="bse_india",
                     source_record_id=f"{scrip_code}:{news_id}",
                     source_url=source_url,
-                    retrieved_at_utc=retrieved_at,
-                    raw_payload_ref=raw_payload_ref,
+                    retrieved_at=retrieved_at,
+                    raw_payload_reference=raw_payload_ref,
                     payload_sha256=payload_sha256,
                     processing_version=self.processing_version,
-                    data_quality_status="VERIFIED",
+                    ingestion_status="VERIFIED",
                 )
             )
         return filings, issues
@@ -149,7 +149,7 @@ class IndiaMarketWorker:
                     exchange="XNSE",
                     filing_type=desc,
                     headline=headline,
-                    period_end_date=None,
+                    reporting_period_end=None,
                     source_published_at=pub_utc.astimezone(IST),
                     source_timezone="Asia/Kolkata",
                     published_at_utc=pub_utc,
@@ -158,11 +158,11 @@ class IndiaMarketWorker:
                     source_provider="nse_india",
                     source_record_id=f"{nse_symbol}:{seq_id}",
                     source_url=att_url,
-                    retrieved_at_utc=retrieved_at,
-                    raw_payload_ref=raw_payload_ref,
+                    retrieved_at=retrieved_at,
+                    raw_payload_reference=raw_payload_ref,
                     payload_sha256=payload_sha256,
                     processing_version=self.processing_version,
-                    data_quality_status="VERIFIED",
+                    ingestion_status="VERIFIED",
                 )
             )
         return filings, issues

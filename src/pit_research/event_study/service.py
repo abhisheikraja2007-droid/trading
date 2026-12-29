@@ -6,10 +6,10 @@ from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
+    EodPrice,
     EventStudyObservation,
     EventStudyRun,
     Filing,
-    OhlcvDaily,
     SecurityIdentifier,
 )
 from pit_research.event_study.calculator import EventStudyCalculator
@@ -32,29 +32,29 @@ class EventStudyService:
         filing_types: list[str] | None = None,
     ) -> list[EventInput]:
         bench_stmt = (
-            select(OhlcvDaily)
+            select(EodPrice)
             .where(
                 and_(
-                    OhlcvDaily.entity_id == config.benchmark_entity_id,
-                    OhlcvDaily.adjustment_methodology == "SPLIT_AND_DIVIDEND_TOTAL_RETURN",
-                    OhlcvDaily.is_missing.is_(False),
+                    EodPrice.entity_id == config.benchmark_entity_id,
+                    EodPrice.adjustment_method == "SPLIT_AND_DIVIDEND_TOTAL_RETURN",
+                    EodPrice.is_missing.is_(False),
                 )
             )
-            .order_by(OhlcvDaily.trade_date.asc())
+            .order_by(EodPrice.trade_date.asc())
         )
         bench_rows = session.execute(bench_stmt).scalars().all()
         if not bench_rows:
             bench_rows = (
                 session.execute(
-                    select(OhlcvDaily)
+                    select(EodPrice)
                     .where(
                         and_(
-                            OhlcvDaily.entity_id == config.benchmark_entity_id,
-                            OhlcvDaily.adjustment_methodology == "RAW_UNADJUSTED",
-                            OhlcvDaily.is_missing.is_(False),
+                            EodPrice.entity_id == config.benchmark_entity_id,
+                            EodPrice.adjustment_method == "RAW_UNADJUSTED",
+                            EodPrice.is_missing.is_(False),
                         )
                     )
-                    .order_by(OhlcvDaily.trade_date.asc())
+                    .order_by(EodPrice.trade_date.asc())
                 )
                 .scalars()
                 .all()
@@ -88,24 +88,24 @@ class EventStudyService:
                     )
                 )
             ).scalar_one_or_none()
-            symbol = ident.id_value if ident is not None else str(f.entity_id)[:8]
+            symbol = ident.ticker if ident is not None and ident.ticker else str(f.entity_id)[:8]
 
             min_date = f.next_exec_session_date - timedelta(days=abs(config.estimation_start) * 2 + 40)
             max_date = f.next_exec_session_date + timedelta(days=abs(config.event_end) * 2 + 20)
             price_rows = (
                 session.execute(
-                    select(OhlcvDaily)
+                    select(EodPrice)
                     .where(
                         and_(
-                            OhlcvDaily.entity_id == f.entity_id,
-                            OhlcvDaily.exchange == f.exchange,
-                            OhlcvDaily.adjustment_methodology == "SPLIT_AND_DIVIDEND_TOTAL_RETURN",
-                            OhlcvDaily.is_missing.is_(False),
-                            OhlcvDaily.trade_date >= min_date,
-                            OhlcvDaily.trade_date <= max_date,
+                            EodPrice.entity_id == f.entity_id,
+                            EodPrice.exchange == f.exchange,
+                            EodPrice.adjustment_method == "SPLIT_AND_DIVIDEND_TOTAL_RETURN",
+                            EodPrice.is_missing.is_(False),
+                            EodPrice.trade_date >= min_date,
+                            EodPrice.trade_date <= max_date,
                         )
                     )
-                    .order_by(OhlcvDaily.trade_date.asc())
+                    .order_by(EodPrice.trade_date.asc())
                 )
                 .scalars()
                 .all()

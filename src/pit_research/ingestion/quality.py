@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pit_research.db.models import DataQualityAudit, Entity, ExchangeSession, Filing, OhlcvDaily
+from pit_research.db.models import DataQualityAudit, Entity, EodPrice, ExchangeSession, Filing
 from pit_research.ingestion.base import IngestedFiling, IngestedOhlcvBar
 
 
@@ -52,7 +52,7 @@ class DataQualityVerifier:
                         },
                     )
                 )
-            elif f.period_end_date is not None and f.published_at_utc.date() == f.period_end_date:
+            elif f.reporting_period_end is not None and f.published_at_utc.date() == f.reporting_period_end:
                 outcomes.append(
                     DQCheckOutcome(
                         domain="FILINGS",
@@ -175,7 +175,7 @@ class DataQualityVerifier:
                 )
             )
 
-        missing_bars = session.execute(select(OhlcvDaily).where(OhlcvDaily.is_missing.is_(True))).scalars().all()
+        missing_bars = session.execute(select(EodPrice).where(EodPrice.is_missing.is_(True))).scalars().all()
         outcomes.append(
             DQCheckOutcome(
                 domain="PRICES",
@@ -199,8 +199,8 @@ class DataQualityVerifier:
 
         orphan_ohlcv = (
             session.execute(
-                select(OhlcvDaily.entity_id)
-                .outerjoin(Entity, OhlcvDaily.entity_id == Entity.entity_id)
+                select(EodPrice.entity_id)
+                .outerjoin(Entity, EodPrice.entity_id == Entity.entity_id)
                 .where(Entity.entity_id.is_(None))
                 .distinct()
             )

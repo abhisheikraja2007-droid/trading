@@ -114,8 +114,9 @@ class SecEdgarWorker:
                     market="US",
                     exchange=exchange,
                     filing_type=form,
+                    accession_number=acc_no,
                     headline=headline,
-                    period_end_date=period_end,
+                    reporting_period_end=period_end,
                     source_published_at=pub_utc,
                     source_timezone="America/New_York",
                     published_at_utc=pub_utc,
@@ -124,11 +125,11 @@ class SecEdgarWorker:
                     source_provider="sec_edgar",
                     source_record_id=acc_no,
                     source_url=source_url,
-                    retrieved_at_utc=retrieved_at,
-                    raw_payload_ref=raw_payload_ref,
+                    retrieved_at=retrieved_at,
+                    raw_payload_reference=raw_payload_ref,
                     payload_sha256=payload_sha256,
                     processing_version=self.processing_version,
-                    data_quality_status="VERIFIED",
+                    ingestion_status="VERIFIED",
                 )
             )
         return filings, issues
