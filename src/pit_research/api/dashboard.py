@@ -80,48 +80,30 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       cursor: pointer;
       padding: 9px 16px;
     }
-    button.secondary {
-      background: var(--card-elev);
-      color: var(--yellow);
-      border: 1px solid rgba(234, 179, 8, 0.4);
-    }
     h2 { margin: 0 0 12px 0; font-size: 1rem; color: var(--text); }
     .chart-box { width: 100%; height: 360px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
-    .banner {
-      display: none;
-      padding: 12px 16px;
-      border-radius: 10px;
-      border: 1px solid rgba(234, 179, 8, 0.5);
-      background: rgba(234, 179, 8, 0.1);
-      color: var(--yellow);
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <h1>PiT Financial Data Foundation &amp; Event Study Engine</h1>
-      <span id="dbStatusBadge" class="badge">Checking DB...</span>
+      <span id="dbStatusBadge" class="badge">Checking MariaDB...</span>
     </div>
     <div class="controls">
-      <button id="loadLiveBtn">Load Live DB Studies</button>
-      <button id="runSandboxBtn" class="secondary">Preview Isolated Sandbox Fixture</button>
+      <button id="loadLiveBtn">Refresh Live Studies</button>
     </div>
   </header>
 
   <main>
-    <div id="modeBanner" class="banner"></div>
-
     <section class="card">
       <div class="controls">
         <label>
           Stored Study Run
-          <select id="runSelect"><option value="">Select or run sandbox fixture...</option></select>
+          <select id="runSelect"><option value="">Loading live runs...</option></select>
         </label>
         <label>
           PiT Universe As-Of (UTC)
@@ -172,7 +154,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <h2>Automated Data-Quality Audit Log</h2>
         <table>
           <thead><tr><th>Domain</th><th>Check</th><th>Severity</th><th>Status</th></tr></thead>
-          <tbody id="dqTbody"><tr><td colspan="4">No DB audit rows loaded.</td></tr></tbody>
+          <tbody id="dqTbody"><tr><td colspan="4">Loading DQ audits...</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -182,18 +164,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     const fmtPct = (v) => (v === null || v === undefined ? "--" : (v * 100).toFixed(3) + "%");
     const fmtNum = (v) => (v === null || v === undefined ? "--" : Number(v).toFixed(3));
 
-    function renderStudy(data, isSandbox) {
-      const banner = document.getElementById("modeBanner");
-      if (isSandbox) {
-        banner.style.display = "block";
-        banner.textContent = (
-          "ISOLATED SYNTHETIC TEST FIXTURE — For engine verification only; " +
-          "never mixed with historical DB research records."
-        );
-      } else {
-        banner.style.display = "none";
-      }
-
+    function renderStudy(data) {
       const s = data.summary_stats || {};
       document.getElementById("kpiEvents").textContent = s.n_events_valid ?? "--";
       document.getElementById("kpiT0Ar").textContent = fmtPct(s.t0_mean_ar);
@@ -255,7 +226,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         badge.textContent = "LIVE MARIADB";
         badge.className = "badge ok";
       } else {
-        badge.textContent = "DB DISCONNECTED (SANDBOX SPEC MODE)";
+        badge.textContent = "MARIADB DISCONNECTED";
         badge.className = "badge warn";
       }
     }
@@ -266,8 +237,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const asOfIso = raw ? new Date(raw + ":00Z").toISOString() : new Date().toISOString();
       const url = `/api/universe?as_of=${encodeURIComponent(asOfIso)}${market ? "&market=" + market : ""}`;
       const res = await fetch(url);
-      const data = await res.json();
       const tbody = document.getElementById("universeTbody");
+      if (!res.ok) {
+        tbody.innerHTML = "<tr><td colspan='5'>Database unavailable.</td></tr>";
+        return;
+      }
+      const data = await res.json();
       tbody.innerHTML = (data.members || []).map((m) =>
         `<tr><td>${m.market}</td><td>${m.symbol}</td><td>${m.legal_name}</td><td>${m.listing_status}</td><td>${m.exchange}</td></tr>`
       ).join("") || "<tr><td colspan='5'>No members valid at timestamp.</td></tr>";
@@ -275,6 +250,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     async function loadLiveStudies() {
       const res = await fetch("/api/event-studies");
+      if (!res.ok) return;
       const runs = await res.json();
       const sel = document.getElementById("runSelect");
       sel.innerHTML = '<option value="">Select stored run...</option>' +
@@ -282,33 +258,28 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (runs.length > 0) {
         sel.value = runs[0].run_id;
         const detail = await (await fetch(`/api/event-studies/${runs[0].run_id}`)).json();
-        renderStudy(detail, false);
+        renderStudy(detail);
       }
       const dqRes = await fetch("/api/dq/audits");
-      const dqRows = await dqRes.json();
-      document.getElementById("dqTbody").innerHTML = dqRows.slice(0, 12).map((d) =>
-        `<tr><td>${d.domain}</td><td>${d.check_name}</td><td>${d.severity}</td><td>${d.status}</td></tr>`
-      ).join("") || "<tr><td colspan='4'>No DQ audit rows recorded yet.</td></tr>";
-    }
-
-    async function runSandboxDemo() {
-      const res = await fetch("/api/event-studies/sandbox-demo");
-      const data = await res.json();
-      renderStudy(data, true);
+      if (dqRes.ok) {
+        const dqRows = await dqRes.json();
+        document.getElementById("dqTbody").innerHTML = dqRows.slice(0, 12).map((d) =>
+          `<tr><td>${d.domain}</td><td>${d.check_name}</td><td>${d.severity}</td><td>${d.status}</td></tr>`
+        ).join("") || "<tr><td colspan='4'>No DQ audit rows recorded yet.</td></tr>";
+      }
     }
 
     document.getElementById("queryUniverseBtn").addEventListener("click", queryUniverse);
     document.getElementById("loadLiveBtn").addEventListener("click", loadLiveStudies);
-    document.getElementById("runSandboxBtn").addEventListener("click", runSandboxDemo);
     document.getElementById("runSelect").addEventListener("change", async (e) => {
       if (!e.target.value) return;
       const detail = await (await fetch(`/api/event-studies/${e.target.value}`)).json();
-      renderStudy(detail, false);
+      renderStudy(detail);
     });
 
     refreshHealth();
     queryUniverse();
-    runSandboxDemo();
+    loadLiveStudies();
   </script>
 </body>
 </html>

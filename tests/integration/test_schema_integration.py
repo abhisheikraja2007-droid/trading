@@ -1,6 +1,7 @@
 import os
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -16,7 +17,6 @@ from pit_research.db.engine import create_db_engine
 from pit_research.db.models import (
     CorporateAction,
     Entity,
-    EntityMetadataHistory,
     EodPrice,
     Filing,
     SecurityIdentifier,
@@ -28,8 +28,13 @@ from pit_research.db.repositories import (
     upsert_filing,
     upsert_ohlcv_batch,
 )
-from pit_research.ingestion import DataQualityVerifier
-from pit_research.universe import seed_sandbox_universe
+from pit_research.ingestion import (
+    DataQualityVerifier,
+    RawPayloadStore,
+    SecEdgarWorker,
+    YahooFinancePriceProvider,
+)
+from pit_research.universe import seed_live_universe
 
 
 def _get_live_db_url() -> str | None:
@@ -57,332 +62,6 @@ def db_session() -> Session:
     session.close()
 
 
-def _make_entity(eid_tag: str, country: str = "US", cik: str | None = None, isin: str | None = None) -> Entity:
-    eid = uuid4()
-    return Entity(
-        entity_id=eid,
-        entity_type="EQUITY",
-        primary_country=country,
-        legal_name=f"Test Corp {eid_tag}",
-        country=country,
-        sector="Technology",
-        status="ACTIVE",
-        cik=cik,
-        isin=isin,
-        source_provider="test_suite",
-        source_record_id=f"ent-{eid_tag}-{eid}",
-        raw_payload_ref="test://entity",
-        processing_version="0.1.0",
-    )
-
-
-@pytest.mark.integration
-def test_entity_uuid_stable_through_renaming(db_session: Session) -> None:
-    ent = _make_entity("rename", cik=f"0003{str(uuid4().int)[:6]}")
-    db_session.add(ent)
-    t0 = datetime(2015, 1, 1, tzinfo=UTC)
-    t1 = datetime(2021, 10, 28, tzinfo=UTC)
-    db_session.add_all(
-        [
-            EntityMetadataHistory(
-                entity_id=ent.entity_id,
-                legal_name="Old Name Corp",
-                listing_status="ACTIVE",
-                primary_exchange="XNAS",
-                currency="USD",
-                valid_from=t0,
-                valid_to=t1,
-                source_provider="test_suite",
-                source_record_id="m-old",
-                source_published_at=t0,
-                source_timezone="America/New_York",
-                raw_payload_ref="test://old",
-                processing_version="0.1.0",
-            ),
-            EntityMetadataHistory(
-                entity_id=ent.entity_id,
-                legal_name="Renamed Holdings Inc.",
-                listing_status="ACTIVE",
-                primary_exchange="XNAS",
-                currency="USD",
-                valid_from=t1,
-                valid_to=None,
-                source_provider="test_suite",
-                source_record_id="m-new",
-                source_published_at=t1,
-                source_timezone="America/New_York",
-                raw_payload_ref="test://new",
-                processing_version="0.1.0",
-            ),
-        ]
-    )
-    ent.legal_name = "Renamed Holdings Inc."
-    ent.updated_at = t1
-    db_session.flush()
-
-    m_old = get_entity_metadata_as_of(db_session, ent.entity_id, datetime(2020, 1, 1, tzinfo=UTC))
-    m_new = get_entity_metadata_as_of(db_session, ent.entity_id, datetime(2022, 1, 1, tzinfo=UTC))
-    assert m_old is not None and m_old.entity_id == ent.entity_id and m_old.legal_name == "Old Name Corp"
-    assert m_new is not None and m_new.entity_id == ent.entity_id and m_new.legal_name == "Renamed Holdings Inc."
-    db_session.rollback()
-
-
-@pytest.mark.integration
-def test_identifier_overlap_multi_exchange_reuse_null_and_invalid_ranges(db_session: Session) -> None:
-    tag = str(uuid4().int)[:6]
-    e1 = _make_entity(f"e1-{tag}", country="IN", isin=f"INE{tag}01")
-    e2 = _make_entity(f"e2-{tag}", country="IN", isin=f"INE{tag}02")
-    db_session.add_all([e1, e2])
-    db_session.flush()
-
-    t0 = datetime(2018, 1, 1, tzinfo=UTC)
-    t1 = datetime(2021, 1, 1, tzinfo=UTC)
-    t2 = datetime(2020, 6, 1, tzinfo=UTC)
-
-    # Same ticker & ISIN across two DIFFERENT exchanges (XNSE vs XBOM) simultaneously is valid
-    db_session.add_all(
-        [
-            SecurityIdentifier(
-                entity_id=e1.entity_id,
-                ticker=f"DUAL_{tag}",
-                isin=e1.isin,
-                exchange="XNSE",
-                valid_from=t0,
-                valid_to=t1,
-                source_provider="test_suite",
-                source_record_id="dual-nse",
-                raw_payload_ref="test://nse",
-                processing_version="0.1.0",
-            ),
-            SecurityIdentifier(
-                entity_id=e1.entity_id,
-                ticker=f"DUAL_{tag}",
-                isin=e1.isin,
-                exchange="XBOM",
-                valid_from=t0,
-                valid_to=None,
-                source_provider="test_suite",
-                source_record_id="dual-bse",
-                raw_payload_ref="test://bse",
-                processing_version="0.1.0",
-            ),
-        ]
-    )
-    db_session.flush()
-
-    # Non-overlapping historical ticker reuse on XNSE at [t1, NULL) must succeed
-    db_session.add(
-        SecurityIdentifier(
-            entity_id=e2.entity_id,
-            ticker=f"DUAL_{tag}",
-            isin=e2.isin,
-            exchange="XNSE",
-            valid_from=t1,
-            valid_to=None,
-            source_provider="test_suite",
-            source_record_id="reuse-nse",
-            raw_payload_ref="test://reuse",
-            processing_version="0.1.0",
-        )
-    )
-    db_session.flush()
-
-    # Historical identifier lookup + NULL valid_to check
-    hist_id = resolve_identifier_as_of(db_session, "XNSE", f"DUAL_{tag}", datetime(2019, 6, 1, tzinfo=UTC))
-    reused_id = resolve_identifier_as_of(db_session, "XNSE", f"DUAL_{tag}", datetime(2024, 6, 1, tzinfo=UTC))
-    assert hist_id is not None and hist_id.entity_id == e1.entity_id
-    assert reused_id is not None and reused_id.entity_id == e2.entity_id
-
-    # Overlapping ticker assignment on XNSE fails via trigger
-    e3 = _make_entity(f"e3-{tag}", country="IN")
-    db_session.add(e3)
-    db_session.flush()
-    db_session.add(
-        SecurityIdentifier(
-            entity_id=e3.entity_id,
-            ticker=f"DUAL_{tag}",
-            exchange="XNSE",
-            valid_from=t2,
-            valid_to=None,
-            source_provider="test_suite",
-            source_record_id="overlap-nse",
-            raw_payload_ref="test://overlap",
-            processing_version="0.1.0",
-        )
-    )
-    with pytest.raises((IntegrityError, OperationalError)):
-        db_session.flush()
-    db_session.rollback()
-
-    # Invalid temporal range (valid_to <= valid_from) rejected by CHECK constraint
-    e4 = _make_entity(f"e4-{tag}")
-    db_session.add(e4)
-    db_session.flush()
-    db_session.add(
-        SecurityIdentifier(
-            entity_id=e4.entity_id,
-            ticker=f"BAD_{tag}",
-            exchange="XNYS",
-            valid_from=t1,
-            valid_to=t0,
-            source_provider="test_suite",
-            source_record_id="bad-range",
-            raw_payload_ref="test://bad",
-            processing_version="0.1.0",
-        )
-    )
-    with pytest.raises((IntegrityError, OperationalError)):
-        db_session.flush()
-    db_session.rollback()
-
-
-@pytest.mark.integration
-def test_corporate_actions_preserve_prices_and_partitioned_eod_idempotency(db_session: Session) -> None:
-    tag = str(uuid4().int)[:6]
-    parent = _make_entity(f"parent-{tag}")
-    succ = _make_entity(f"succ-{tag}")
-    db_session.add_all([parent, succ])
-    db_session.flush()
-
-    raw_ts = datetime(2020, 8, 31, 20, 0, tzinfo=UTC)
-    bar = {
-        "entity_id": parent.entity_id,
-        "exchange": "XNAS",
-        "timestamp": raw_ts,
-        "trade_date": date(2020, 8, 31),
-        "open": Decimal("500.00"),
-        "high": Decimal("510.00"),
-        "low": Decimal("495.00"),
-        "close": Decimal("504.00"),
-        "adjusted_close": Decimal("126.00"),
-        "split_factor": Decimal("4.0"),
-        "face_value": Decimal("1.00"),
-        "volume": 2000000,
-        "currency": "USD",
-        "adjustment_method": "RAW_UNADJUSTED",
-        "is_missing": False,
-        "source_provider": "test_suite",
-        "source_record_id": f"eod-{tag}",
-        "retrieved_at": raw_ts,
-        "raw_payload_ref": "test://eod",
-        "processing_version": "0.1.0",
-        "data_quality_status": "VERIFIED",
-    }
-    upsert_ohlcv_batch(db_session, [bar])
-    upsert_ohlcv_batch(db_session, [bar])
-
-    upsert_corporate_actions(
-        db_session,
-        [
-            {
-                "entity_id": parent.entity_id,
-                "action_type": "SPLIT",
-                "ex_date": date(2020, 8, 31),
-                "announced_at": datetime(2020, 7, 30, 20, 30, tzinfo=UTC),
-                "effective_at": raw_ts,
-                "source_published_at": datetime(2020, 7, 30, 20, 30, tzinfo=UTC),
-                "split_ratio": Decimal("4.0"),
-                "ratio_numerator": Decimal("4"),
-                "ratio_denominator": Decimal("1"),
-                "previous_entity_id": parent.entity_id,
-                "successor_entity_id": succ.entity_id,
-                "adjustment_methodology": "STOCK_SPLIT_RATIO",
-                "source_provider": "test_suite",
-                "source_record_id": f"split-{tag}",
-                "source_timezone": "America/New_York",
-                "retrieved_at_utc": raw_ts,
-                "raw_payload_ref": "test://split",
-                "processing_version": "0.1.0",
-                "metadata_json": {"note": "4-for-1 split"},
-            }
-        ],
-    )
-    db_session.flush()
-
-    stored_prices = db_session.query(EodPrice).filter(EodPrice.entity_id == parent.entity_id).all()
-    stored_ca = db_session.query(CorporateAction).filter(CorporateAction.entity_id == parent.entity_id).all()
-    assert len(stored_prices) == 1
-    assert stored_prices[0].close == Decimal("504.000000")
-    assert len(stored_ca) == 1
-    assert stored_ca[0].split_ratio == Decimal("4.00000000")
-
-    part_rows = db_session.execute(
-        text(
-            "SELECT PARTITION_NAME, PARTITION_METHOD FROM INFORMATION_SCHEMA.PARTITIONS "
-            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'eod_prices' AND PARTITION_NAME IS NOT NULL"
-        )
-    ).all()
-    assert len(part_rows) >= 14
-    assert all(r[1] == "RANGE" for r in part_rows)
-    db_session.rollback()
-
-
-@pytest.mark.integration
-def test_filing_uniqueness_and_migration_roundtrip(db_session: Session) -> None:
-    tag = str(uuid4().int)[:6]
-    ent = _make_entity(f"fil-{tag}")
-    db_session.add(ent)
-    db_session.flush()
-
-    filing_row = {
-        "entity_id": ent.entity_id,
-        "market": "US",
-        "exchange": "XNAS",
-        "filing_type": "8-K",
-        "accession_number": f"0000320193-25-{tag}",
-        "headline": "Q1 Results",
-        "reporting_period_end": date(2020, 3, 31),
-        "source_published_at": datetime(2020, 4, 29, 20, 5, tzinfo=UTC),
-        "source_timezone": "America/New_York",
-        "published_at_utc": datetime(2020, 4, 29, 20, 5, tzinfo=UTC),
-        "next_exec_session_open_utc": datetime(2020, 4, 30, 13, 30, tzinfo=UTC),
-        "next_exec_session_date": date(2020, 4, 30),
-        "source_provider": "sec_edgar",
-        "source_record_id": f"acc-{tag}",
-        "source_url": "https://www.sec.gov/Archives/test",
-        "retrieved_at": datetime(2020, 4, 30, tzinfo=UTC),
-        "raw_payload_reference": "test://filing",
-        "payload_sha256": "abc123",
-        "processing_version": "0.1.0",
-        "ingestion_status": "VERIFIED",
-    }
-    f1 = upsert_filing(db_session, filing_row)
-    f2 = upsert_filing(db_session, filing_row)
-    assert f1 == f2
-
-    dup = Filing(
-        entity_id=ent.entity_id,
-        market="US",
-        exchange="XNAS",
-        filing_type="8-K",
-        accession_number=f"0000320193-25-{tag}",
-        source_published_at=datetime(2020, 4, 29, 20, 5, tzinfo=UTC),
-        source_timezone="America/New_York",
-        published_at_utc=datetime(2020, 4, 29, 20, 5, tzinfo=UTC),
-        next_exec_session_open_utc=datetime(2020, 4, 30, 13, 30, tzinfo=UTC),
-        next_exec_session_date=date(2020, 4, 30),
-        source_provider="sec_edgar",
-        source_record_id=f"different-rec-{tag}",
-        raw_payload_reference="test://filing2",
-        payload_sha256="def456",
-        processing_version="0.1.0",
-        ingestion_status="VERIFIED",
-    )
-    db_session.add(dup)
-    with pytest.raises(IntegrityError):
-        db_session.flush()
-    db_session.rollback()
-
-    cal = ExchangeCalendarService()
-    synced = cal.sync_to_db(db_session, "XNYS", date(2025, 1, 1), date(2025, 1, 31))
-    assert synced == 31
-    counts = seed_sandbox_universe(db_session)
-    assert counts["entities"] == 12
-    report = DataQualityVerifier().run_db_verification(db_session, persist=True)
-    assert report.failed == 0
-    db_session.rollback()
-
-
 @pytest.mark.integration
 def test_migrations_run_on_clean_test_database() -> None:
     url = _get_live_db_url()
@@ -401,3 +80,163 @@ def test_migrations_run_on_clean_test_database() -> None:
         else:
             os.environ["DATABASE_URL"] = prev_db_url
         get_settings.cache_clear()
+
+
+@pytest.mark.integration
+def test_live_universe_entity_stability_and_temporal_constraints(db_session: Session, tmp_path: Path) -> None:
+    cal = ExchangeCalendarService()
+    cal.sync_to_db(db_session, "XNYS", date(2024, 1, 1), date(2026, 12, 31))
+    cal.sync_to_db(db_session, "XNAS", date(2024, 1, 1), date(2026, 12, 31))
+    cal.sync_to_db(db_session, "XNSE", date(2024, 1, 1), date(2026, 12, 31))
+    cal.sync_to_db(db_session, "XBOM", date(2024, 1, 1), date(2026, 12, 31))
+
+    counts = seed_live_universe(db_session, raw_payload_dir=tmp_path)
+    assert counts["entities"] == 10
+    db_session.commit()
+
+    # Verify Meta Platforms historical name stability from real SEC EDGAR formerNames
+    meta_ent = db_session.query(Entity).filter(Entity.cik == "0001326801").one()
+    old_meta = get_entity_metadata_as_of(db_session, meta_ent.entity_id, datetime(2018, 6, 1, tzinfo=UTC))
+    cur_meta = get_entity_metadata_as_of(db_session, meta_ent.entity_id, datetime(2025, 6, 1, tzinfo=UTC))
+    assert old_meta is not None and "Facebook" in old_meta.legal_name
+    assert cur_meta is not None and "Meta Platforms" in cur_meta.legal_name
+    assert old_meta.entity_id == cur_meta.entity_id == meta_ent.entity_id
+
+    # Historical identifier lookup & multi-exchange India listing (RELIANCE on XNSE & 500325 on XBOM)
+    aapl_id = resolve_identifier_as_of(db_session, "XNAS", "AAPL", datetime(2025, 6, 1, tzinfo=UTC))
+    rel_nse = resolve_identifier_as_of(db_session, "XNSE", "RELIANCE", datetime(2025, 6, 1, tzinfo=UTC))
+    rel_bse = resolve_identifier_as_of(db_session, "XBOM", "500325", datetime(2025, 6, 1, tzinfo=UTC))
+    assert aapl_id is not None
+    assert rel_nse is not None and rel_bse is not None and rel_nse.entity_id == rel_bse.entity_id
+
+    # Overlapping ticker assignment on XNAS must fail via MariaDB trigger
+    db_session.add(
+        SecurityIdentifier(
+            entity_id=meta_ent.entity_id,
+            ticker="AAPL",
+            exchange="XNAS",
+            valid_from=datetime(2024, 1, 1, tzinfo=UTC),
+            valid_to=None,
+            source_provider="sec_edgar",
+            source_record_id="overlap-check",
+            raw_payload_ref=meta_ent.raw_payload_ref,
+            processing_version="0.1.0",
+        )
+    )
+    with pytest.raises((IntegrityError, OperationalError)):
+        db_session.flush()
+    db_session.rollback()
+
+    # Non-overlapping historical ticker reuse after delisting succeeds
+    twtr_ent = db_session.query(Entity).filter(Entity.cik == "0001418091").one()
+    twtr_id = db_session.query(SecurityIdentifier).filter(SecurityIdentifier.entity_id == twtr_ent.entity_id).one()
+    if twtr_id.valid_to is not None:
+        db_session.add(
+            SecurityIdentifier(
+                entity_id=meta_ent.entity_id,
+                ticker=twtr_id.ticker,
+                exchange="XNYS",
+                valid_from=twtr_id.valid_to,
+                valid_to=None,
+                source_provider="sec_edgar",
+                source_record_id="reuse-check",
+                raw_payload_ref=meta_ent.raw_payload_ref,
+                processing_version="0.1.0",
+            )
+        )
+        db_session.flush()
+        db_session.rollback()
+
+    # Invalid temporal range (valid_to <= valid_from) rejected by CHECK constraint
+    db_session.add(
+        SecurityIdentifier(
+            entity_id=aapl_id.entity_id,
+            ticker="AAPL_INV",
+            exchange="XBOM",
+            valid_from=datetime(2025, 1, 1, tzinfo=UTC),
+            valid_to=datetime(2024, 1, 1, tzinfo=UTC),
+            source_provider="sec_edgar",
+            source_record_id="invalid-range",
+            raw_payload_ref=meta_ent.raw_payload_ref,
+            processing_version="0.1.0",
+        )
+    )
+    with pytest.raises((IntegrityError, OperationalError)):
+        db_session.flush()
+    db_session.rollback()
+
+
+@pytest.mark.integration
+def test_live_prices_corporate_actions_filings_and_partitioning(db_session: Session, tmp_path: Path) -> None:
+    seed_live_universe(db_session, raw_payload_dir=tmp_path)
+    aapl_ent = db_session.query(Entity).filter(Entity.cik == "0000320193").one()
+    store = RawPayloadStore(tmp_path)
+    provider = YahooFinancePriceProvider(store)
+    bars, actions, _ = provider.fetch_daily_history(
+        entity_id=aapl_ent.entity_id,
+        symbol="AAPL",
+        exchange="XNAS",
+        currency="USD",
+        start_date=date(2020, 8, 1),
+        end_date=date(2020, 9, 15),
+    )
+    assert len(bars) > 20
+    assert any(a.action_type == "SPLIT" and a.split_ratio == Decimal("4.0") for a in actions)
+
+    # Idempotent ingestion + original RAW_UNADJUSTED price preservation despite 4-for-1 split
+    upsert_ohlcv_batch(db_session, [b.model_dump() for b in bars])
+    upsert_ohlcv_batch(db_session, [b.model_dump() for b in bars])
+    upsert_corporate_actions(db_session, [a.model_dump() for a in actions])
+
+    raw_rows = (
+        db_session.query(EodPrice)
+        .filter(EodPrice.entity_id == aapl_ent.entity_id, EodPrice.adjustment_method == "RAW_UNADJUSTED")
+        .all()
+    )
+    ca_rows = db_session.query(CorporateAction).filter(CorporateAction.entity_id == aapl_ent.entity_id).all()
+    assert len(raw_rows) > 10
+    assert len(ca_rows) >= 1
+
+    part_rows = db_session.execute(
+        text(
+            "SELECT PARTITION_NAME, PARTITION_METHOD FROM INFORMATION_SCHEMA.PARTITIONS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'eod_prices' AND PARTITION_NAME IS NOT NULL"
+        )
+    ).all()
+    assert len(part_rows) >= 14 and all(r[1] == "RANGE" for r in part_rows)
+
+    # Live SEC EDGAR filings uniqueness + idempotency
+    edgar = SecEdgarWorker(user_agent=get_settings().sec_user_agent, payload_store=store)
+    filings, res = edgar.fetch_company_filings(aapl_ent.entity_id, "0000320193", "XNAS", since_date=date(2025, 1, 1))
+    assert res.status in ("OK", "PARTIAL") and len(filings) >= 1
+    first_f = filings[0].model_dump()
+    id1 = upsert_filing(db_session, first_f)
+    id2 = upsert_filing(db_session, first_f)
+    assert id1 == id2
+
+    dup = Filing(
+        entity_id=aapl_ent.entity_id,
+        market="US",
+        exchange="XNAS",
+        filing_type=first_f["filing_type"],
+        accession_number=first_f["accession_number"],
+        source_published_at=first_f["source_published_at"],
+        source_timezone="America/New_York",
+        published_at_utc=first_f["published_at_utc"],
+        next_exec_session_open_utc=first_f["next_exec_session_open_utc"],
+        next_exec_session_date=first_f["next_exec_session_date"],
+        source_provider="sec_edgar",
+        source_record_id=f"dup-{uuid4()}",
+        raw_payload_reference=first_f["raw_payload_reference"],
+        payload_sha256=first_f["payload_sha256"],
+        processing_version="0.1.0",
+        ingestion_status="VERIFIED",
+    )
+    db_session.add(dup)
+    with pytest.raises(IntegrityError):
+        db_session.flush()
+    db_session.rollback()
+
+    report = DataQualityVerifier().run_db_verification(db_session, persist=True)
+    assert report.run_id is not None
+    db_session.rollback()

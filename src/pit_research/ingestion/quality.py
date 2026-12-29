@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pit_research.db.models import DataQualityAudit, Entity, EodPrice, ExchangeSession, Filing
+from pit_research.db.models import DataQualityAudit, Entity, EodPrice, ExchangeCalendar, Filing
 from pit_research.ingestion.base import IngestedFiling, IngestedOhlcvBar
 
 
@@ -52,7 +52,11 @@ class DataQualityVerifier:
                         },
                     )
                 )
-            elif f.reporting_period_end is not None and f.published_at_utc.date() == f.reporting_period_end:
+            elif (
+                f.filing_type in ("10-K", "10-Q")
+                and f.reporting_period_end is not None
+                and f.published_at_utc.date() == f.reporting_period_end
+            ):
                 outcomes.append(
                     DQCheckOutcome(
                         domain="FILINGS",
@@ -186,7 +190,7 @@ class DataQualityVerifier:
             )
         )
 
-        session_count = len(session.execute(select(ExchangeSession)).scalars().all())
+        session_count = len(session.execute(select(ExchangeCalendar)).scalars().all())
         outcomes.append(
             DQCheckOutcome(
                 domain="CALENDAR",

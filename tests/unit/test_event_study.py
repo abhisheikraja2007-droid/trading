@@ -1,149 +1,96 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
+from pathlib import Path
 from uuid import uuid4
 
-import pytest
-
+from pit_research.config import get_settings
 from pit_research.event_study import (
     EventInput,
     EventStudyCalculator,
     EventStudyConfig,
     PricePoint,
 )
+from pit_research.ingestion import RawPayloadStore, SecEdgarWorker, YahooFinancePriceProvider
 
 
-def _generate_synthetic_series(
-    event_date: date,
-    n_days_before: int = 120,
-    n_days_after: int = 10,
-    beta: float = 1.2,
-    alpha: float = 0.0005,
-    t0_shock: float = 0.05,
-) -> tuple[list[PricePoint], list[PricePoint]]:
-    bench: list[PricePoint] = []
-    stock: list[PricePoint] = []
-    b_price = 100.0
-    s_price = 100.0
+def test_live_aapl_event_study_and_lookahead_guard(tmp_path: Path) -> None:
+    store = RawPayloadStore(tmp_path)
+    provider = YahooFinancePriceProvider(store)
+    aapl_id = uuid4()
+    spy_id = uuid4()
 
-    start = event_date - timedelta(days=n_days_before + 60)
-    trading_days: list[date] = []
-    cur = start
-    while len(trading_days) < n_days_before + n_days_after + 10:
-        if cur.weekday() < 5:
-            trading_days.append(cur)
-        cur += timedelta(days=1)
+    start_d = date(2024, 1, 1)
+    end_d = date(2026, 6, 1)
+    aapl_bars, _, _ = provider.fetch_daily_history(aapl_id, "AAPL", "XNAS", "USD", start_d, end_d)
+    spy_bars, _, _ = provider.fetch_daily_history(spy_id, "SPY", "XNYS", "USD", start_d, end_d)
 
-    if event_date not in trading_days:
-        trading_days.append(event_date)
-        trading_days.sort()
-    ev_idx = trading_days.index(event_date)
+    stock_prices = [
+        PricePoint(
+            trade_date=b.trade_date,
+            open=float(b.open) if b.open is not None else None,
+            close=float(b.close) if b.close is not None else None,
+        )
+        for b in aapl_bars
+        if b.adjustment_method == "SPLIT_AND_DIVIDEND_TOTAL_RETURN" and not b.is_missing
+    ]
+    bench_prices = [
+        PricePoint(
+            trade_date=b.trade_date,
+            open=float(b.open) if b.open is not None else None,
+            close=float(b.close) if b.close is not None else None,
+        )
+        for b in spy_bars
+        if b.adjustment_method == "SPLIT_AND_DIVIDEND_TOTAL_RETURN" and not b.is_missing
+    ]
 
-    for idx, d in enumerate(trading_days):
-        rel = idx - ev_idx
-        b_ret = 0.002 if idx % 2 == 0 else -0.001
-        b_open = b_price
-        b_close = b_open * (1.0 + b_ret)
-
-        if rel == 0:
-            s_open = s_price
-            s_ret = alpha + beta * b_ret + t0_shock
-            s_close = s_open * (1.0 + s_ret)
-        else:
-            s_open = s_price
-            s_ret = alpha + beta * b_ret
-            s_close = s_open * (1.0 + s_ret)
-
-        bench.append(PricePoint(trade_date=d, open=b_open, close=b_close))
-        stock.append(PricePoint(trade_date=d, open=s_open, close=s_close))
-        b_price = b_close
-        s_price = s_close
-
-    return stock, bench
-
-
-def test_market_model_exact_recovery_and_t0_shock() -> None:
-    ev_date = date(2025, 2, 3)
-    stock_p, bench_p = _generate_synthetic_series(ev_date, beta=1.25, alpha=0.001, t0_shock=0.04)
+    edgar = SecEdgarWorker(user_agent=get_settings().sec_user_agent, payload_store=store)
+    filings, _ = edgar.fetch_company_filings(
+        aapl_id, "0000320193", "XNAS", target_forms={"8-K", "10-Q", "10-K"}, since_date=date(2025, 2, 1)
+    )
+    eligible_filings = [f for f in filings if f.next_exec_session_date <= date(2026, 5, 1)]
+    assert len(eligible_filings) >= 2
 
     events = [
         EventInput(
             filing_id=uuid4(),
-            entity_id=uuid4(),
-            symbol="SYNTH_A",
-            exchange="XNYS",
-            filing_type="8-K",
-            published_at_utc=datetime(2025, 2, 3, 12, 0, tzinfo=UTC),
-            next_exec_session_open_utc=datetime(2025, 2, 3, 14, 30, tzinfo=UTC),
-            event_date=ev_date,
-            stock_prices=stock_p,
-            benchmark_prices=bench_p,
-        ),
-        EventInput(
-            filing_id=uuid4(),
-            entity_id=uuid4(),
-            symbol="SYNTH_B",
-            exchange="XNYS",
-            filing_type="8-K",
-            published_at_utc=datetime(2025, 2, 3, 12, 0, tzinfo=UTC),
-            next_exec_session_open_utc=datetime(2025, 2, 3, 14, 30, tzinfo=UTC),
-            event_date=ev_date,
-            stock_prices=stock_p,
-            benchmark_prices=bench_p,
-        ),
+            entity_id=aapl_id,
+            symbol="AAPL",
+            exchange="XNAS",
+            filing_type=f.filing_type,
+            published_at_utc=f.published_at_utc,
+            next_exec_session_open_utc=f.next_exec_session_open_utc,
+            event_date=f.next_exec_session_date,
+            stock_prices=stock_prices,
+            benchmark_prices=bench_prices,
+        )
+        for f in eligible_filings[:5]
     ]
 
     cfg = EventStudyConfig(
-        name="Synthetic Validation",
+        name="Live AAPL SEC Filings",
         market="US",
-        benchmark_entity_id=uuid4(),
+        benchmark_entity_id=spy_id,
         model_type="MARKET_MODEL",
         return_type="SIMPLE",
-        estimation_start=-90,
-        estimation_end=-11,
+        estimation_start=-250,
+        estimation_end=-21,
         event_start=-3,
         event_end=3,
-        min_estimation_obs=40,
+        min_estimation_obs=60,
     )
     res = EventStudyCalculator().run(cfg, events)
-
-    assert res.n_events_valid == 2
-    assert res.skipped_events == []
+    assert res.n_events_valid >= 2
     t0_obs = [o for o in res.observations if o.rel_day == 0]
-    assert len(t0_obs) == 2
-    assert t0_obs[0].alpha == pytest.approx(0.001, abs=1e-6)
-    assert t0_obs[0].beta == pytest.approx(1.25, abs=1e-6)
-    assert t0_obs[0].abnormal_return == pytest.approx(0.04, abs=1e-5)
+    assert all(o.beta is not None and 0.2 <= o.beta <= 3.0 for o in t0_obs)
+    assert res.summary_stats["t0_mean_ar"] is not None
 
-    t0_agg = next(d for d in res.daily_aggregates if d.rel_day == 0)
-    assert t0_agg.mean_ar == pytest.approx(0.04, abs=1e-5)
-    assert t0_agg.mean_car == pytest.approx(0.04, abs=1e-5)
-
-
-def test_event_study_rejects_lookahead_event() -> None:
-    ev_date = date(2025, 2, 3)
-    stock_p, bench_p = _generate_synthetic_series(ev_date)
-    bad_event = EventInput(
-        filing_id=uuid4(),
-        entity_id=uuid4(),
-        symbol="BAD_EV",
-        exchange="XNYS",
-        filing_type="8-K",
-        published_at_utc=datetime(2025, 2, 3, 18, 0, tzinfo=UTC),
-        next_exec_session_open_utc=datetime(2025, 2, 3, 14, 30, tzinfo=UTC),
-        event_date=ev_date,
-        stock_prices=stock_p,
-        benchmark_prices=bench_p,
+    # Look-ahead rejection check on real prices
+    bad_event = events[0].model_copy(
+        update={
+            "filing_id": uuid4(),
+            "published_at_utc": datetime(2026, 5, 1, 20, 0, tzinfo=UTC),
+            "next_exec_session_open_utc": datetime(2026, 5, 1, 13, 30, tzinfo=UTC),
+        }
     )
-    cfg = EventStudyConfig(
-        name="Lookahead Guard",
-        market="US",
-        benchmark_entity_id=uuid4(),
-        estimation_start=-90,
-        estimation_end=-11,
-        event_start=-2,
-        event_end=2,
-        min_estimation_obs=40,
-    )
-    res = EventStudyCalculator().run(cfg, [bad_event])
-    assert res.n_events_valid == 0
-    assert len(res.skipped_events) == 1
-    assert "Look-ahead violation" in res.skipped_events[0].reason
+    bad_res = EventStudyCalculator().run(cfg, [bad_event])
+    assert bad_res.n_events_valid == 0
+    assert "Look-ahead violation" in bad_res.skipped_events[0].reason

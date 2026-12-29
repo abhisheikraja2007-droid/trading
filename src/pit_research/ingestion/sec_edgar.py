@@ -122,6 +122,8 @@ class SecEdgarWorker:
                     published_at_utc=pub_utc,
                     next_exec_session_open_utc=exec_map.next_exec_session_open_utc,
                     next_exec_session_date=exec_map.next_exec_session_date,
+                    calendar_version=exec_map.calendar_version,
+                    calendar_session_id=exec_map.session_id,
                     source_provider="sec_edgar",
                     source_record_id=acc_no,
                     source_url=source_url,

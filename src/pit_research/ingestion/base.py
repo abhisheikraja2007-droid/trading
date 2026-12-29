@@ -62,6 +62,8 @@ class IngestedFiling(BaseModel):
     published_at_utc: datetime
     next_exec_session_open_utc: datetime
     next_exec_session_date: date
+    calendar_version: str | None = None
+    calendar_session_id: UUID | None = None
     source_provider: str
     source_record_id: str
     source_url: str | None = None

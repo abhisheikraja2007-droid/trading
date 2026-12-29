@@ -20,6 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from pit_research.db.types import UtcDateTime, UuidChar
@@ -197,29 +198,45 @@ class CorporateAction(Base):
     )
 
 
-class ExchangeSession(Base):
-    __tablename__ = "exchange_sessions"
+class ExchangeCalendar(Base):
+    __tablename__ = "exchange_calendar"
 
-    exchange: Mapped[str] = mapped_column(String(16), primary_key=True)
-    session_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    session_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    exchange: Mapped[str] = mapped_column(String(16), nullable=False)
+    session_date: Mapped[date] = mapped_column(Date, nullable=False)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    session_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    market_open_local: Mapped[datetime | None] = mapped_column(MYSQL_DATETIME(fsp=6), nullable=True)
+    market_close_local: Mapped[datetime | None] = mapped_column(MYSQL_DATETIME(fsp=6), nullable=True)
     pre_market_open_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
-    session_open_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
-    session_close_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    session_open_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    session_close_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     post_market_close_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     is_trading_day: Mapped[bool] = mapped_column(Boolean, nullable=False)
     is_half_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    session_type: Mapped[str] = mapped_column(String(16), nullable=False)
-    source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    calendar_source: Mapped[str] = mapped_column(String(64), nullable=False)
+    calendar_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    last_verified_at: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
     notes: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
         CheckConstraint(
             "session_type IN ('REGULAR', 'HALF_DAY', 'SPECIAL', 'HOLIDAY')",
-            name="ck_exchange_session_type",
+            name="ck_exch_cal_session_type",
         ),
-        Index("ix_exchange_sessions_open_utc", "exchange", "session_open_utc"),
+        CheckConstraint(
+            "is_trading_day = 0 OR session_close_utc > session_open_utc",
+            name="ck_exch_cal_open_before_close",
+        ),
+        UniqueConstraint("exchange", "session_date", "session_type", name="uq_exch_cal_exch_date_type"),
+        Index("ix_exch_cal_open_utc", "exchange", "is_trading_day", "session_open_utc"),
+        Index("ix_exch_cal_date", "exchange", "session_date"),
     )
+
+
+ExchangeSession = ExchangeCalendar
 
 
 class CalendarOverride(Base):
@@ -334,6 +351,8 @@ class Filing(Base):
     published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     next_exec_session_open_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     next_exec_session_date: Mapped[date] = mapped_column(Date, nullable=False)
+    calendar_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    calendar_session_id: Mapped[UUID | None] = mapped_column(UuidChar(), nullable=True)
     source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
     source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -350,6 +369,31 @@ class Filing(Base):
         UniqueConstraint("source_provider", "accession_number", name="uq_filings_provider_accession"),
         Index("ix_filings_entity_exec", "entity_id", "next_exec_session_open_utc"),
         Index("ix_filings_type_pub", "filing_type", "published_at_utc"),
+    )
+
+
+class ExecutionMappingAudit(Base):
+    __tablename__ = "execution_mapping_audit"
+
+    mapping_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    filing_id: Mapped[UUID | None] = mapped_column(
+        UuidChar(), ForeignKey("filings.filing_id", ondelete="CASCADE"), nullable=True
+    )
+    exchange: Mapped[str] = mapped_column(String(16), nullable=False)
+    published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    next_exec_session_open_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    next_exec_session_date: Mapped[date] = mapped_column(Date, nullable=False)
+    calendar_session_id: Mapped[UUID | None] = mapped_column(UuidChar(), nullable=True)
+    calendar_source: Mapped[str] = mapped_column(String(64), nullable=False)
+    calendar_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    mapped_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6))
+
+    __table_args__ = (
+        CheckConstraint(
+            "next_exec_session_open_utc >= published_at_utc",
+            name="ck_exec_map_no_lookahead",
+        ),
+        Index("ix_exec_map_filing", "filing_id", "mapped_at_utc"),
     )
 
 

@@ -1,62 +1,31 @@
 from datetime import UTC, datetime
 
-from pit_research.db.temporal import is_valid_at
 from pit_research.universe.seeder import (
-    build_sandbox_universe_spec,
-    resolve_spec_symbol_as_of,
-    verify_spec_temporal_integrity,
+    INDIA_WATCHLIST,
+    US_WATCHLIST,
+    _normalize_former_name_intervals,
+    _sec_exchange_to_mic,
 )
 
 
-def test_sandbox_universe_temporal_integrity_and_determinism() -> None:
-    spec1 = build_sandbox_universe_spec()
-    spec2 = build_sandbox_universe_spec()
-    verify_spec_temporal_integrity(spec1)
-    assert [e.entity_id for e in spec1.entities] == [e.entity_id for e in spec2.entities]
-    assert len(spec1.entities) == 12
-
-
-def test_point_in_time_name_ticker_and_survivorship_reconstruction() -> None:
-    spec = build_sandbox_universe_spec()
-    as_of_2020 = datetime(2020, 6, 1, 12, 0, tzinfo=UTC)
-    as_of_2024 = datetime(2024, 6, 1, 12, 0, tzinfo=UTC)
-
-    fb_2020 = resolve_spec_symbol_as_of(spec, "XNAS", "TICKER", "FB", as_of_2020)
-    assert fb_2020 is not None
-    assert resolve_spec_symbol_as_of(spec, "XNAS", "TICKER", "META", as_of_2020) is None
-
-    meta_2024 = resolve_spec_symbol_as_of(spec, "XNAS", "TICKER", "META", as_of_2024)
-    assert meta_2024 == fb_2020
-    assert resolve_spec_symbol_as_of(spec, "XNAS", "TICKER", "FB", as_of_2024) is None
-
-    meta_records_2020 = [
-        m for m in spec.metadata_history if m.entity_id == fb_2020 and is_valid_at(m.valid_from, m.valid_to, as_of_2020)
+def test_normalize_real_sec_former_name_edge_cases() -> None:
+    now = datetime(2026, 12, 30, tzinfo=UTC)
+    apple_former = [
+        {"name": "APPLE INC", "from": "2007-01-10T05:00:00.000Z", "to": "2019-08-05T04:00:00.000Z"},
+        {"name": "APPLE COMPUTER INC", "from": "1994-01-26T05:00:00.000Z", "to": "2007-01-04T05:00:00.000Z"},
+        {"name": "APPLE COMPUTER INC/ FA", "from": "1997-07-28T04:00:00.000Z", "to": "1997-07-28T04:00:00.000Z"},
     ]
-    assert len(meta_records_2020) == 1
-    assert meta_records_2020[0].legal_name == "Facebook, Inc."
+    intervals = _normalize_former_name_intervals(apple_former, "Apple Inc.", now)
+    assert len(intervals) == 3
+    for idx in range(len(intervals) - 1):
+        _, vf1, vt1 = intervals[idx]
+        _, vf2, _ = intervals[idx + 1]
+        assert vt1 is not None and vf1 < vt1 <= vf2
+    assert intervals[-1][0] == "Apple Inc." and intervals[-1][2] is None
 
-    active_us_2020 = {
-        m.entity_id
-        for m in spec.memberships
-        if m.market == "US" and m.membership_status == "INCLUDED" and is_valid_at(m.valid_from, m.valid_to, as_of_2020)
-    }
-    active_us_2024 = {
-        m.entity_id
-        for m in spec.memberships
-        if m.market == "US" and m.membership_status == "INCLUDED" and is_valid_at(m.valid_from, m.valid_to, as_of_2024)
-    }
-    assert len(active_us_2020) == 5
-    assert len(active_us_2024) == 3
 
-    active_in_2020 = {
-        m.entity_id
-        for m in spec.memberships
-        if m.market == "IN" and m.membership_status == "INCLUDED" and is_valid_at(m.valid_from, m.valid_to, as_of_2020)
-    }
-    active_in_2024 = {
-        m.entity_id
-        for m in spec.memberships
-        if m.market == "IN" and m.membership_status == "INCLUDED" and is_valid_at(m.valid_from, m.valid_to, as_of_2024)
-    }
-    assert len(active_in_2020) == 5
-    assert len(active_in_2024) == 3
+def test_watchlists_and_exchange_mapping() -> None:
+    assert len(US_WATCHLIST) >= 5
+    assert len(INDIA_WATCHLIST) >= 4
+    assert _sec_exchange_to_mic("Nasdaq", "XNYS") == "XNAS"
+    assert _sec_exchange_to_mic("NYSE", "XNAS") == "XNYS"

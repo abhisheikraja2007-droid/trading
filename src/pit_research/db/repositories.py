@@ -157,6 +157,8 @@ def upsert_filing(session: Session, row: dict[str, Any]) -> UUID:
         published_at_utc=base_stmt.inserted.published_at_utc,
         next_exec_session_open_utc=base_stmt.inserted.next_exec_session_open_utc,
         next_exec_session_date=base_stmt.inserted.next_exec_session_date,
+        calendar_version=base_stmt.inserted.calendar_version,
+        calendar_session_id=base_stmt.inserted.calendar_session_id,
         source_url=base_stmt.inserted.source_url,
         retrieved_at=base_stmt.inserted.retrieved_at,
         raw_payload_reference=base_stmt.inserted.raw_payload_reference,

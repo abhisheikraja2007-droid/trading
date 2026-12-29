@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import typer
@@ -26,7 +26,7 @@ from pit_research.ingestion import (
     SecEdgarWorker,
     YahooFinancePriceProvider,
 )
-from pit_research.universe import SANDBOX_UNIVERSE_NAME, seed_sandbox_universe
+from pit_research.universe import DEFAULT_UNIVERSE_NAME, seed_live_universe
 
 app = typer.Typer(help="Point-in-Time Financial Data Foundation & Event Study CLI")
 
@@ -43,6 +43,8 @@ def sync_calendars(
     start_date: str = "2020-01-01",
     end_date: str = "2026-12-31",
 ) -> None:
+    from datetime import date
+
     s_date = date.fromisoformat(start_date)
     e_date = date.fromisoformat(end_date)
     cal = ExchangeCalendarService()
@@ -50,18 +52,18 @@ def sync_calendars(
         total = 0
         for exch in ("XNYS", "XNAS", "XNSE", "XBOM"):
             total += cal.sync_to_db(session, exch, s_date, e_date)
-    typer.echo(f"Synchronized {total} exchange session rows.")
+    typer.echo(f"Synchronized {total} exchange calendar rows.")
 
 
 @app.command("seed-universe")
-def seed_universe(universe_name: str = SANDBOX_UNIVERSE_NAME) -> None:
+def seed_universe(universe_name: str = DEFAULT_UNIVERSE_NAME) -> None:
     with session_scope() as session:
-        counts = seed_sandbox_universe(session, universe_name=universe_name)
-    typer.echo(f"Seeded sandbox universe {universe_name}: {counts}")
+        counts = seed_live_universe(session, universe_name=universe_name)
+    typer.echo(f"Seeded live internet universe {universe_name}: {counts}")
 
 
 @app.command("ingest-us")
-def ingest_us(lookback_days: int = 400) -> None:
+def ingest_us(lookback_days: int = 730) -> None:
     settings = get_settings()
     store = RawPayloadStore(settings.raw_payload_dir)
     price_provider = YahooFinancePriceProvider(store, processing_version=settings.processing_version)
@@ -114,7 +116,7 @@ def ingest_us(lookback_days: int = 400) -> None:
 
 
 @app.command("ingest-in")
-def ingest_in(lookback_days: int = 400) -> None:
+def ingest_in(lookback_days: int = 730) -> None:
     settings = get_settings()
     store = RawPayloadStore(settings.raw_payload_dir)
     price_provider = YahooFinancePriceProvider(store, processing_version=settings.processing_version)
@@ -185,6 +187,14 @@ def verify_dq() -> None:
     with session_scope() as session:
         report = DataQualityVerifier().run_db_verification(session, persist=True)
     typer.echo(f"DQ run {report.run_id}: passed={report.passed}, failed={report.failed}, blocked={report.blocked}")
+
+
+@app.command("sync-live")
+def sync_live(lookback_days: int = 730) -> None:
+    seed_universe()
+    ingest_us(lookback_days=lookback_days)
+    ingest_in(lookback_days=lookback_days)
+    verify_dq()
 
 
 @app.command("run-event-study")

@@ -1,18 +1,24 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from pit_research.calendars.registry import CalendarSessionRecord, ExchangeCalendarService
-from pit_research.db.models import ExchangeSession
+from pit_research.calendars.registry import (
+    CalendarSessionRecord,
+    ExchangeCalendarService,
+    normalize_exchange,
+)
+from pit_research.db.models import ExchangeCalendar, ExecutionMappingAudit
 from pit_research.db.temporal import ALLOWED_EXCHANGE_TIMEZONES, ensure_utc
 
 
 @dataclass(frozen=True, slots=True)
 class ExecutionMapping:
+    session_id: UUID
     exchange: str
     published_at_utc: datetime
     next_exec_session_date: date
@@ -20,6 +26,8 @@ class ExecutionMapping:
     next_exec_session_close_utc: datetime
     session_type: str
     release_timing: str
+    calendar_source: str
+    calendar_version: str
 
 
 def _classify_release_timing(
@@ -30,10 +38,12 @@ def _classify_release_timing(
     local_date = published_at_utc.astimezone(ZoneInfo(tz_name)).date()
     for s in sessions:
         if s.session_date == local_date:
-            if not s.is_trading_day or s.session_open_utc is None or s.session_close_utc is None:
+            if not s.is_trading_day:
                 return "NON_TRADING_DAY"
             if published_at_utc < s.session_open_utc:
                 return "PRE_MARKET"
+            if published_at_utc == s.session_open_utc:
+                return "EXACT_OPEN"
             if published_at_utc <= s.session_close_utc:
                 return "INTRA_SESSION"
             return "POST_MARKET"
@@ -44,62 +54,60 @@ def map_from_sessions(
     exchange: str,
     published_at_utc: datetime,
     sessions: Sequence[CalendarSessionRecord],
-    min_lead_seconds: int = 0,
+    strict_after_open: bool = False,
 ) -> ExecutionMapping:
     pub_utc = ensure_utc(published_at_utc)
-    if exchange not in ALLOWED_EXCHANGE_TIMEZONES:
-        raise ValueError(f"Unsupported exchange: {exchange}")
-    if min_lead_seconds < 0:
-        raise ValueError("min_lead_seconds must be non-negative")
-
-    tz_name = ALLOWED_EXCHANGE_TIMEZONES[exchange]
-    cutoff = pub_utc + timedelta(seconds=min_lead_seconds)
+    canon = normalize_exchange(exchange)
+    tz_name = ALLOWED_EXCHANGE_TIMEZONES[canon]
     ordered = sorted(
-        (s for s in sessions if s.exchange == exchange and s.is_trading_day and s.session_open_utc is not None),
-        key=lambda s: s.session_open_utc,  # type: ignore[arg-type, return-value]
+        (s for s in sessions if s.exchange == canon and s.is_trading_day),
+        key=lambda s: s.session_open_utc,
     )
     for s in ordered:
-        assert s.session_open_utc is not None
-        assert s.session_close_utc is not None
         open_utc = ensure_utc(s.session_open_utc)
         close_utc = ensure_utc(s.session_close_utc)
-        if open_utc > cutoff:
+        eligible = (open_utc > pub_utc) if strict_after_open else (open_utc >= pub_utc)
+        if eligible:
             return ExecutionMapping(
-                exchange=exchange,
+                session_id=s.session_id,
+                exchange=canon,
                 published_at_utc=pub_utc,
                 next_exec_session_date=s.session_date,
                 next_exec_session_open_utc=open_utc,
                 next_exec_session_close_utc=close_utc,
                 session_type=s.session_type,
                 release_timing=_classify_release_timing(pub_utc, sessions, tz_name),
+                calendar_source=s.calendar_source,
+                calendar_version=s.calendar_version,
             )
-    raise LookupError(f"No eligible trading session found after {pub_utc.isoformat()} on {exchange}.")
+    raise LookupError(f"No eligible trading session found after {pub_utc.isoformat()} on {canon}.")
 
 
 def map_to_next_exec_session(
     exchange: str,
     published_at_utc: datetime,
     db_session: Session | None = None,
-    min_lead_seconds: int = 0,
+    calendar_version: str | None = None,
+    strict_after_open: bool = False,
 ) -> ExecutionMapping:
     pub_utc = ensure_utc(published_at_utc)
-    tz_name = ALLOWED_EXCHANGE_TIMEZONES[exchange]
+    canon = normalize_exchange(exchange)
+    tz_name = ALLOWED_EXCHANGE_TIMEZONES[canon]
     anchor_date = pub_utc.astimezone(ZoneInfo(tz_name)).date()
     start_date = anchor_date - timedelta(days=1)
     end_date = anchor_date + timedelta(days=21)
 
     if db_session is not None:
+        conds = [
+            ExchangeCalendar.exchange == canon,
+            ExchangeCalendar.session_date >= start_date,
+            ExchangeCalendar.session_date <= end_date,
+        ]
+        if calendar_version is not None:
+            conds.append(ExchangeCalendar.calendar_version == calendar_version)
         rows = (
             db_session.execute(
-                select(ExchangeSession)
-                .where(
-                    and_(
-                        ExchangeSession.exchange == exchange,
-                        ExchangeSession.session_date >= start_date,
-                        ExchangeSession.session_date <= end_date,
-                    )
-                )
-                .order_by(ExchangeSession.session_date.asc())
+                select(ExchangeCalendar).where(and_(*conds)).order_by(ExchangeCalendar.session_date.asc())
             )
             .scalars()
             .all()
@@ -107,26 +115,71 @@ def map_to_next_exec_session(
         if rows:
             sessions = [
                 CalendarSessionRecord(
+                    session_id=r.session_id,
                     exchange=r.exchange,
                     session_date=r.session_date,
                     timezone=r.timezone,
+                    session_type=r.session_type,
+                    market_open_local=r.market_open_local,
+                    market_close_local=r.market_close_local,
                     pre_market_open_utc=r.pre_market_open_utc,
                     session_open_utc=r.session_open_utc,
                     session_close_utc=r.session_close_utc,
                     post_market_close_utc=r.post_market_close_utc,
                     is_trading_day=r.is_trading_day,
                     is_half_day=r.is_half_day,
-                    session_type=r.session_type,
-                    source_provider=r.source_provider,
+                    calendar_source=r.calendar_source,
+                    calendar_version=r.calendar_version,
+                    last_verified_at=r.last_verified_at,
                     notes=r.notes,
                 )
                 for r in rows
             ]
-            return map_from_sessions(exchange, pub_utc, sessions, min_lead_seconds=min_lead_seconds)
+            return map_from_sessions(canon, pub_utc, sessions, strict_after_open=strict_after_open)
 
     cal_service = ExchangeCalendarService()
-    sessions = cal_service.build_sessions(exchange, start_date, end_date)
-    return map_from_sessions(exchange, pub_utc, sessions, min_lead_seconds=min_lead_seconds)
+    sessions = cal_service.build_sessions(canon, start_date, end_date, calendar_version=calendar_version)
+    return map_from_sessions(canon, pub_utc, sessions, strict_after_open=strict_after_open)
+
+
+def map_to_next_exec_session_open_utc(
+    published_at_utc: datetime,
+    exchange: str,
+    db_session: Session | None = None,
+    calendar_version: str | None = None,
+    strict_after_open: bool = False,
+) -> datetime:
+    mapping = map_to_next_exec_session(
+        exchange=exchange,
+        published_at_utc=published_at_utc,
+        db_session=db_session,
+        calendar_version=calendar_version,
+        strict_after_open=strict_after_open,
+    )
+    return mapping.next_exec_session_open_utc
+
+
+def persist_execution_mapping(
+    db_session: Session,
+    mapping: ExecutionMapping,
+    filing_id: UUID | None = None,
+) -> UUID:
+    mapping_id = uuid4()
+    db_session.add(
+        ExecutionMappingAudit(
+            mapping_id=mapping_id,
+            filing_id=filing_id,
+            exchange=mapping.exchange,
+            published_at_utc=mapping.published_at_utc,
+            next_exec_session_open_utc=mapping.next_exec_session_open_utc,
+            next_exec_session_date=mapping.next_exec_session_date,
+            calendar_session_id=mapping.session_id,
+            calendar_source=mapping.calendar_source,
+            calendar_version=mapping.calendar_version,
+            mapped_at_utc=datetime.now(UTC),
+        )
+    )
+    return mapping_id
 
 
 def add_trading_days(
@@ -135,17 +188,18 @@ def add_trading_days(
     offset: int,
     sessions: Sequence[CalendarSessionRecord] | None = None,
 ) -> date:
+    canon = normalize_exchange(exchange)
     if sessions is None:
         cal_service = ExchangeCalendarService()
         span_days = abs(offset) * 2 + 45
         sessions = cal_service.build_sessions(
-            exchange,
+            canon,
             anchor_date - timedelta(days=span_days),
             anchor_date + timedelta(days=span_days),
         )
-    trading_dates = sorted(s.session_date for s in sessions if s.exchange == exchange and s.is_trading_day)
+    trading_dates = sorted({s.session_date for s in sessions if s.exchange == canon and s.is_trading_day})
     if anchor_date not in trading_dates:
-        raise ValueError(f"Anchor date {anchor_date} is not a trading day on {exchange}.")
+        raise ValueError(f"Anchor date {anchor_date} is not a trading day on {canon}.")
     idx = trading_dates.index(anchor_date)
     target_idx = idx + offset
     if target_idx < 0 or target_idx >= len(trading_dates):
