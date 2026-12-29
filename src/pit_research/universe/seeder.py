@@ -183,8 +183,8 @@ def seed_live_universe(
             tickers = [str(t).strip() for t in (sub.get("tickers") or []) if t]
             exchanges = [str(e).strip() for e in (sub.get("exchanges") or []) if e]
             sector = str(sub.get("sicDescription") or "Unknown").strip()
-            delist_dt = _find_delisting_date(sub)
-            is_delisted = (target.entity_type == "EQUITY" and len(tickers) == 0) or (delist_dt is not None)
+            delist_dt = _find_delisting_date(sub) if (target.entity_type == "EQUITY" and len(tickers) == 0) else None
+            is_delisted = (target.entity_type == "EQUITY") and (len(tickers) == 0)
             status = "DELISTED" if is_delisted else "ACTIVE"
             primary_ticker = tickers[0] if tickers else target.fallback_ticker
             primary_exchange = _sec_exchange_to_mic(exchanges[0] if exchanges else None, target.fallback_exchange)
