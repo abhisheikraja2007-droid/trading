@@ -6,14 +6,15 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14.0",
+    "cryptography>=44.0.0",
     "exchange-calendars>=4.5.0",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",
     "numpy>=2.1.0",
     "pandas>=2.2.0",
-    "psycopg[binary]>=3.2.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
+    "pymysql>=1.1.1",
     "scipy>=1.14.0",
     "sqlalchemy>=2.0.36",
     "statsmodels>=0.14.0",
@@ -62,6 +63,6 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 addopts = "-ra -q"
 markers = [
-    "integration: tests requiring live PostgreSQL + TimescaleDB",
+    "integration: tests requiring live MariaDB",
     "network: tests calling live external market data APIs",
 ]

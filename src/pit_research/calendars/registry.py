@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import exchange_calendars as xcals
 import pandas as pd
 from sqlalchemy import and_, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from pit_research.db.models import CalendarOverride, ExchangeSession
@@ -228,21 +228,20 @@ class ExchangeCalendarService:
             }
             for r in records
         ]
-        stmt = pg_insert(ExchangeSession).values(payload)
-        stmt = stmt.on_conflict_do_update(
-            index_elements=["exchange", "session_date"],
-            set_={
-                "timezone": stmt.excluded.timezone,
-                "pre_market_open_utc": stmt.excluded.pre_market_open_utc,
-                "session_open_utc": stmt.excluded.session_open_utc,
-                "session_close_utc": stmt.excluded.session_close_utc,
-                "post_market_close_utc": stmt.excluded.post_market_close_utc,
-                "is_trading_day": stmt.excluded.is_trading_day,
-                "is_half_day": stmt.excluded.is_half_day,
-                "session_type": stmt.excluded.session_type,
-                "source_provider": stmt.excluded.source_provider,
-                "notes": stmt.excluded.notes,
-            },
-        )
-        session.execute(stmt)
+        for offset in range(0, len(payload), 500):
+            chunk = payload[offset : offset + 500]
+            base_stmt = mysql_insert(ExchangeSession).values(chunk)
+            stmt = base_stmt.on_duplicate_key_update(
+                timezone=base_stmt.inserted.timezone,
+                pre_market_open_utc=base_stmt.inserted.pre_market_open_utc,
+                session_open_utc=base_stmt.inserted.session_open_utc,
+                session_close_utc=base_stmt.inserted.session_close_utc,
+                post_market_close_utc=base_stmt.inserted.post_market_close_utc,
+                is_trading_day=base_stmt.inserted.is_trading_day,
+                is_half_day=base_stmt.inserted.is_half_day,
+                session_type=base_stmt.inserted.session_type,
+                source_provider=base_stmt.inserted.source_provider,
+                notes=base_stmt.inserted.notes,
+            )
+            session.execute(stmt)
         return len(records)

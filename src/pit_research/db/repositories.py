@@ -1,10 +1,10 @@
 from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Any, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import CursorResult, and_, or_, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
@@ -21,131 +21,146 @@ from pit_research.db.temporal import ensure_utc
 
 
 def upsert_entity(session: Session, row: dict[str, Any]) -> UUID:
-    stmt = (
-        pg_insert(Entity)
-        .values(**row)
-        .on_conflict_do_update(
-            constraint="uq_entities_source",
-            set_={
-                "isin": row.get("isin"),
-                "cin": row.get("cin"),
-                "cik": row.get("cik"),
-                "retrieved_at_utc": row["retrieved_at_utc"],
-                "raw_payload_ref": row["raw_payload_ref"],
-                "processing_version": row["processing_version"],
-            },
-        )
-        .returning(Entity.entity_id)
+    payload = {"entity_id": row.get("entity_id") or uuid4(), **row}
+    base_stmt = mysql_insert(Entity).values(**payload)
+    stmt = base_stmt.on_duplicate_key_update(
+        isin=base_stmt.inserted.isin,
+        cin=base_stmt.inserted.cin,
+        cik=base_stmt.inserted.cik,
+        retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
+        raw_payload_ref=base_stmt.inserted.raw_payload_ref,
+        processing_version=base_stmt.inserted.processing_version,
     )
-    return session.execute(stmt).scalar_one()
+    session.execute(stmt)
+    return session.execute(
+        select(Entity.entity_id).where(
+            and_(
+                Entity.source_provider == payload["source_provider"],
+                Entity.source_record_id == payload["source_record_id"],
+            )
+        )
+    ).scalar_one()
 
 
 def upsert_metadata_interval(session: Session, row: dict[str, Any]) -> UUID:
-    stmt = (
-        pg_insert(EntityMetadataHistory)
-        .values(**row)
-        .on_conflict_do_update(
-            constraint="uq_entity_meta_src",
-            set_={
-                "legal_name": row["legal_name"],
-                "sector": row.get("sector"),
-                "industry": row.get("industry"),
-                "listing_status": row["listing_status"],
-                "delisted_reason": row.get("delisted_reason"),
-                "primary_exchange": row["primary_exchange"],
-                "currency": row["currency"],
-                "valid_to": row.get("valid_to"),
-                "retrieved_at_utc": row["retrieved_at_utc"],
-                "raw_payload_ref": row["raw_payload_ref"],
-                "processing_version": row["processing_version"],
-                "data_quality_status": row.get("data_quality_status", "VERIFIED"),
-            },
-        )
-        .returning(EntityMetadataHistory.id)
+    payload = {"id": row.get("id") or uuid4(), **row}
+    base_stmt = mysql_insert(EntityMetadataHistory).values(**payload)
+    stmt = base_stmt.on_duplicate_key_update(
+        legal_name=base_stmt.inserted.legal_name,
+        sector=base_stmt.inserted.sector,
+        industry=base_stmt.inserted.industry,
+        listing_status=base_stmt.inserted.listing_status,
+        delisted_reason=base_stmt.inserted.delisted_reason,
+        primary_exchange=base_stmt.inserted.primary_exchange,
+        currency=base_stmt.inserted.currency,
+        valid_to=base_stmt.inserted.valid_to,
+        retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
+        raw_payload_ref=base_stmt.inserted.raw_payload_ref,
+        processing_version=base_stmt.inserted.processing_version,
+        data_quality_status=base_stmt.inserted.data_quality_status,
     )
-    return session.execute(stmt).scalar_one()
+    session.execute(stmt)
+    return session.execute(
+        select(EntityMetadataHistory.id).where(
+            and_(
+                EntityMetadataHistory.entity_id == payload["entity_id"],
+                EntityMetadataHistory.valid_from == ensure_utc(payload["valid_from"]),
+                EntityMetadataHistory.source_provider == payload["source_provider"],
+                EntityMetadataHistory.source_record_id == payload["source_record_id"],
+            )
+        )
+    ).scalar_one()
 
 
 def upsert_corporate_actions(session: Session, rows: Sequence[dict[str, Any]]) -> int:
     if not rows:
         return 0
-    stmt = pg_insert(CorporateAction).values(list(rows))
-    stmt = stmt.on_conflict_do_update(
-        constraint="uq_corp_actions_idempotent",
-        set_={
-            "record_date": stmt.excluded.record_date,
-            "pay_date": stmt.excluded.pay_date,
-            "effective_at_utc": stmt.excluded.effective_at_utc,
-            "announced_at_utc": stmt.excluded.announced_at_utc,
-            "ratio_numerator": stmt.excluded.ratio_numerator,
-            "ratio_denominator": stmt.excluded.ratio_denominator,
-            "cash_amount": stmt.excluded.cash_amount,
-            "currency": stmt.excluded.currency,
-            "adjustment_methodology": stmt.excluded.adjustment_methodology,
-            "retrieved_at_utc": stmt.excluded.retrieved_at_utc,
-            "raw_payload_ref": stmt.excluded.raw_payload_ref,
-            "processing_version": stmt.excluded.processing_version,
-            "data_quality_status": stmt.excluded.data_quality_status,
-        },
-    )
-    result = cast(CursorResult[Any], session.execute(stmt))
-    return int(result.rowcount or 0)
+    total = 0
+    for offset in range(0, len(rows), 500):
+        chunk = [{"action_id": r.get("action_id") or uuid4(), **r} for r in rows[offset : offset + 500]]
+        base_stmt = mysql_insert(CorporateAction).values(chunk)
+        stmt = base_stmt.on_duplicate_key_update(
+            record_date=base_stmt.inserted.record_date,
+            pay_date=base_stmt.inserted.pay_date,
+            effective_at_utc=base_stmt.inserted.effective_at_utc,
+            announced_at_utc=base_stmt.inserted.announced_at_utc,
+            ratio_numerator=base_stmt.inserted.ratio_numerator,
+            ratio_denominator=base_stmt.inserted.ratio_denominator,
+            cash_amount=base_stmt.inserted.cash_amount,
+            currency=base_stmt.inserted.currency,
+            adjustment_methodology=base_stmt.inserted.adjustment_methodology,
+            retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
+            raw_payload_ref=base_stmt.inserted.raw_payload_ref,
+            processing_version=base_stmt.inserted.processing_version,
+            data_quality_status=base_stmt.inserted.data_quality_status,
+        )
+        result = cast(CursorResult[Any], session.execute(stmt))
+        total += int(result.rowcount or 0)
+    return total
 
 
 def upsert_ohlcv_batch(session: Session, rows: Sequence[dict[str, Any]]) -> int:
     if not rows:
         return 0
-    stmt = pg_insert(OhlcvDaily).values(list(rows))
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["entity_id", "exchange", "trade_ts_utc", "adjustment_methodology"],
-        set_={
-            "trade_date": stmt.excluded.trade_date,
-            "open": stmt.excluded.open,
-            "high": stmt.excluded.high,
-            "low": stmt.excluded.low,
-            "close": stmt.excluded.close,
-            "adj_close": stmt.excluded.adj_close,
-            "volume": stmt.excluded.volume,
-            "is_missing": stmt.excluded.is_missing,
-            "source_provider": stmt.excluded.source_provider,
-            "source_record_id": stmt.excluded.source_record_id,
-            "retrieved_at_utc": stmt.excluded.retrieved_at_utc,
-            "raw_payload_ref": stmt.excluded.raw_payload_ref,
-            "processing_version": stmt.excluded.processing_version,
-            "data_quality_status": stmt.excluded.data_quality_status,
-        },
-    )
-    result = cast(CursorResult[Any], session.execute(stmt))
-    return int(result.rowcount or 0)
+    total = 0
+    for offset in range(0, len(rows), 500):
+        chunk = list(rows[offset : offset + 500])
+        base_stmt = mysql_insert(OhlcvDaily).values(chunk)
+        stmt = base_stmt.on_duplicate_key_update(
+            trade_ts_utc=base_stmt.inserted.trade_ts_utc,
+            open=base_stmt.inserted.open,
+            high=base_stmt.inserted.high,
+            low=base_stmt.inserted.low,
+            close=base_stmt.inserted.close,
+            adj_close=base_stmt.inserted.adj_close,
+            volume=base_stmt.inserted.volume,
+            is_missing=base_stmt.inserted.is_missing,
+            source_provider=base_stmt.inserted.source_provider,
+            source_record_id=base_stmt.inserted.source_record_id,
+            retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
+            raw_payload_ref=base_stmt.inserted.raw_payload_ref,
+            processing_version=base_stmt.inserted.processing_version,
+            data_quality_status=base_stmt.inserted.data_quality_status,
+        )
+        result = cast(CursorResult[Any], session.execute(stmt))
+        total += int(result.rowcount or 0)
+    return total
 
 
 def upsert_filing(session: Session, row: dict[str, Any]) -> UUID:
-    base_stmt = pg_insert(Filing).values(**row)
-    stmt = base_stmt.on_conflict_do_update(
-        constraint="uq_filings_idempotent",
-        set_={
-            "headline": base_stmt.excluded.headline,
-            "period_end_date": base_stmt.excluded.period_end_date,
-            "source_published_at": base_stmt.excluded.source_published_at,
-            "source_timezone": base_stmt.excluded.source_timezone,
-            "published_at_utc": base_stmt.excluded.published_at_utc,
-            "next_exec_session_open_utc": base_stmt.excluded.next_exec_session_open_utc,
-            "next_exec_session_date": base_stmt.excluded.next_exec_session_date,
-            "source_url": base_stmt.excluded.source_url,
-            "retrieved_at_utc": base_stmt.excluded.retrieved_at_utc,
-            "raw_payload_ref": base_stmt.excluded.raw_payload_ref,
-            "payload_sha256": base_stmt.excluded.payload_sha256,
-            "processing_version": base_stmt.excluded.processing_version,
-            "data_quality_status": base_stmt.excluded.data_quality_status,
-        },
-    ).returning(Filing.filing_id)
-    return session.execute(stmt).scalar_one()
+    payload = {"filing_id": row.get("filing_id") or uuid4(), **row}
+    base_stmt = mysql_insert(Filing).values(**payload)
+    stmt = base_stmt.on_duplicate_key_update(
+        headline=base_stmt.inserted.headline,
+        period_end_date=base_stmt.inserted.period_end_date,
+        source_published_at=base_stmt.inserted.source_published_at,
+        source_timezone=base_stmt.inserted.source_timezone,
+        published_at_utc=base_stmt.inserted.published_at_utc,
+        next_exec_session_open_utc=base_stmt.inserted.next_exec_session_open_utc,
+        next_exec_session_date=base_stmt.inserted.next_exec_session_date,
+        source_url=base_stmt.inserted.source_url,
+        retrieved_at_utc=base_stmt.inserted.retrieved_at_utc,
+        raw_payload_ref=base_stmt.inserted.raw_payload_ref,
+        payload_sha256=base_stmt.inserted.payload_sha256,
+        processing_version=base_stmt.inserted.processing_version,
+        data_quality_status=base_stmt.inserted.data_quality_status,
+    )
+    session.execute(stmt)
+    return session.execute(
+        select(Filing.filing_id).where(
+            and_(
+                Filing.source_provider == payload["source_provider"],
+                Filing.source_record_id == payload["source_record_id"],
+            )
+        )
+    ).scalar_one()
 
 
 def record_dq_audits(session: Session, rows: Sequence[dict[str, Any]]) -> None:
     if not rows:
         return
-    session.execute(pg_insert(DataQualityAudit).values(list(rows)))
+    payload = [{"audit_id": r.get("audit_id") or uuid4(), **r} for r in rows]
+    session.execute(mysql_insert(DataQualityAudit).values(payload))
 
 
 def resolve_identifier_as_of(

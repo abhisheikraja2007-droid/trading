@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import and_, or_, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
@@ -172,6 +172,7 @@ class EventStudyService:
         if result.observations:
             obs_payload = [
                 {
+                    "obs_id": uuid4(),
                     "run_id": result.run_id,
                     "filing_id": o.filing_id,
                     "entity_id": o.entity_id,
@@ -192,9 +193,12 @@ class EventStudyService:
                 }
                 for o in result.observations
             ]
-            session.execute(
-                pg_insert(EventStudyObservation)
-                .values(obs_payload)
-                .on_conflict_do_nothing(constraint="uq_es_obs_run_filing_day")
-            )
+            for offset in range(0, len(obs_payload), 500):
+                chunk = obs_payload[offset : offset + 500]
+                obs_stmt = mysql_insert(EventStudyObservation).values(chunk)
+                session.execute(
+                    obs_stmt.on_duplicate_key_update(
+                        data_quality_status=obs_stmt.inserted.data_quality_status,
+                    )
+                )
         return result.run_id

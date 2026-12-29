@@ -119,7 +119,7 @@ def create_app() -> FastAPI:
                                 "exchange": active_meta.primary_exchange if active_meta else "UNKNOWN",
                             }
                         )
-                    return {"source": "postgresql", "as_of_utc": query_ts.isoformat(), "members": out}
+                    return {"source": "mariadb", "as_of_utc": query_ts.isoformat(), "members": out}
 
         spec = build_sandbox_universe_spec(universe_name)
         members_out: list[dict[str, Any]] = []

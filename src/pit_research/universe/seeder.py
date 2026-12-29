@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid5
 
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
@@ -565,16 +565,13 @@ def seed_sandbox_universe(
         }
         for e in spec.entities
     ]
-    ent_stmt = pg_insert(Entity).values(entity_rows)
+    ent_stmt = mysql_insert(Entity).values(entity_rows)
     session.execute(
-        ent_stmt.on_conflict_do_update(
-            constraint="uq_entities_source",
-            set_={
-                "isin": ent_stmt.excluded.isin,
-                "cin": ent_stmt.excluded.cin,
-                "cik": ent_stmt.excluded.cik,
-                "processing_version": ent_stmt.excluded.processing_version,
-            },
+        ent_stmt.on_duplicate_key_update(
+            isin=ent_stmt.inserted.isin,
+            cin=ent_stmt.inserted.cin,
+            cik=ent_stmt.inserted.cik,
+            processing_version=ent_stmt.inserted.processing_version,
         )
     )
 
@@ -602,16 +599,13 @@ def seed_sandbox_universe(
         }
         for m in spec.metadata_history
     ]
-    meta_stmt = pg_insert(EntityMetadataHistory).values(meta_rows)
+    meta_stmt = mysql_insert(EntityMetadataHistory).values(meta_rows)
     session.execute(
-        meta_stmt.on_conflict_do_update(
-            index_elements=["id"],
-            set_={
-                "legal_name": meta_stmt.excluded.legal_name,
-                "listing_status": meta_stmt.excluded.listing_status,
-                "valid_to": meta_stmt.excluded.valid_to,
-                "processing_version": meta_stmt.excluded.processing_version,
-            },
+        meta_stmt.on_duplicate_key_update(
+            legal_name=meta_stmt.inserted.legal_name,
+            listing_status=meta_stmt.inserted.listing_status,
+            valid_to=meta_stmt.inserted.valid_to,
+            processing_version=meta_stmt.inserted.processing_version,
         )
     )
 
@@ -633,15 +627,12 @@ def seed_sandbox_universe(
         }
         for i in spec.identifiers
     ]
-    id_stmt = pg_insert(SecurityIdentifier).values(id_rows)
+    id_stmt = mysql_insert(SecurityIdentifier).values(id_rows)
     session.execute(
-        id_stmt.on_conflict_do_update(
-            index_elements=["id"],
-            set_={
-                "id_value": id_stmt.excluded.id_value,
-                "valid_to": id_stmt.excluded.valid_to,
-                "processing_version": id_stmt.excluded.processing_version,
-            },
+        id_stmt.on_duplicate_key_update(
+            id_value=id_stmt.inserted.id_value,
+            valid_to=id_stmt.inserted.valid_to,
+            processing_version=id_stmt.inserted.processing_version,
         )
     )
 
@@ -663,15 +654,12 @@ def seed_sandbox_universe(
         }
         for mem in spec.memberships
     ]
-    mem_stmt = pg_insert(UniverseMembership).values(mem_rows)
+    mem_stmt = mysql_insert(UniverseMembership).values(mem_rows)
     session.execute(
-        mem_stmt.on_conflict_do_update(
-            index_elements=["id"],
-            set_={
-                "membership_status": mem_stmt.excluded.membership_status,
-                "valid_to": mem_stmt.excluded.valid_to,
-                "processing_version": mem_stmt.excluded.processing_version,
-            },
+        mem_stmt.on_duplicate_key_update(
+            membership_status=mem_stmt.inserted.membership_status,
+            valid_to=mem_stmt.inserted.valid_to,
+            processing_version=mem_stmt.inserted.processing_version,
         )
     )
 

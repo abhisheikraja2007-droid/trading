@@ -7,8 +7,19 @@ from sqlalchemy.orm import Session, sessionmaker
 from pit_research.config import get_settings
 
 
+def _normalize_mariadb_url(url: str) -> str:
+    if url.startswith("mariadb+"):
+        return "mysql+" + url[len("mariadb+") :]
+    if url.startswith("mariadb://"):
+        return "mysql+pymysql://" + url[len("mariadb://") :]
+    if url.startswith("mysql://"):
+        return "mysql+pymysql://" + url[len("mysql://") :]
+    return url
+
+
 def create_db_engine(database_url: str | None = None) -> Engine:
-    url = database_url or get_settings().database_url
+    raw_url = database_url or get_settings().database_url
+    url = _normalize_mariadb_url(raw_url)
     engine = create_engine(
         url,
         pool_pre_ping=True,
@@ -16,10 +27,13 @@ def create_db_engine(database_url: str | None = None) -> Engine:
     )
 
     @event.listens_for(engine, "connect")
-    def _set_utc_timezone(dbapi_conn: object, _connection_record: object) -> None:
+    def _configure_mariadb_session(dbapi_conn: object, _connection_record: object) -> None:
         cursor = dbapi_conn.cursor()  # type: ignore[attr-defined]
         try:
-            cursor.execute("SET TIME ZONE 'UTC'")
+            cursor.execute("SET time_zone = '+00:00'")
+            cursor.execute(
+                "SET SESSION sql_mode = 'STRICT_ALL_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'"
+            )
         finally:
             cursor.close()
 

@@ -5,9 +5,10 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
+from pit_research.calendars import ExchangeCalendarService
 from pit_research.db.engine import create_db_engine
 from pit_research.db.models import Entity, EntityMetadataHistory, SecurityIdentifier
 from pit_research.db.repositories import (
@@ -16,6 +17,8 @@ from pit_research.db.repositories import (
     upsert_filing,
     upsert_ohlcv_batch,
 )
+from pit_research.ingestion import DataQualityVerifier
+from pit_research.universe import seed_sandbox_universe
 
 
 def _get_live_db_url() -> str | None:
@@ -26,15 +29,13 @@ def _get_live_db_url() -> str | None:
 def db_session() -> Session:
     url = _get_live_db_url()
     if not url:
-        pytest.skip(
-            "TEST_DATABASE_URL or DATABASE_URL not configured for live PostgreSQL/TimescaleDB integration tests."
-        )
+        pytest.skip("TEST_DATABASE_URL or DATABASE_URL not configured for live MariaDB integration tests.")
     engine = create_db_engine(url)
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
     except Exception as exc:
-        pytest.skip(f"PostgreSQL/TimescaleDB unreachable: {exc}")
+        pytest.skip(f"MariaDB unreachable: {exc}")
     session = Session(bind=engine)
     yield session
     session.rollback()
@@ -42,60 +43,123 @@ def db_session() -> Session:
 
 
 @pytest.mark.integration
-def test_timescaledb_and_gist_exclusion_constraints(db_session: Session) -> None:
+def test_mariadb_temporal_overlap_triggers_and_symbol_collision(db_session: Session) -> None:
     eid = uuid4()
-    entity = Entity(
-        entity_id=eid,
-        entity_type="EQUITY",
-        primary_country="US",
-        cik=f"0000{str(eid.int)[:6]}",
-        source_provider="test_suite",
-        source_record_id=f"ent-{eid}",
-        raw_payload_ref="test://entity",
-        processing_version="0.1.0",
+    eid2 = uuid4()
+    db_session.add_all(
+        [
+            Entity(
+                entity_id=eid,
+                entity_type="EQUITY",
+                primary_country="US",
+                cik=f"0000{str(eid.int)[:6]}",
+                source_provider="test_suite",
+                source_record_id=f"ent-{eid}",
+                raw_payload_ref="test://entity",
+                processing_version="0.1.0",
+            ),
+            Entity(
+                entity_id=eid2,
+                entity_type="EQUITY",
+                primary_country="US",
+                cik=f"0000{str(eid2.int)[:6]}",
+                source_provider="test_suite",
+                source_record_id=f"ent-{eid2}",
+                raw_payload_ref="test://entity2",
+                processing_version="0.1.0",
+            ),
+        ]
     )
-    db_session.add(entity)
     db_session.flush()
 
     t0 = datetime(2020, 1, 1, tzinfo=UTC)
     t1 = datetime(2022, 1, 1, tzinfo=UTC)
     t2 = datetime(2021, 6, 1, tzinfo=UTC)
 
-    m1 = EntityMetadataHistory(
-        entity_id=eid,
-        legal_name="Test Corp Old",
-        listing_status="ACTIVE",
-        primary_exchange="XNYS",
-        currency="USD",
-        valid_from=t0,
-        valid_to=t1,
-        source_provider="test_suite",
-        source_record_id="m1",
-        source_published_at=t0,
-        source_timezone="America/New_York",
-        raw_payload_ref="test://m1",
-        processing_version="0.1.0",
+    db_session.add(
+        EntityMetadataHistory(
+            entity_id=eid,
+            legal_name="Test Corp Old",
+            listing_status="ACTIVE",
+            primary_exchange="XNYS",
+            currency="USD",
+            valid_from=t0,
+            valid_to=t1,
+            source_provider="test_suite",
+            source_record_id="m1",
+            source_published_at=t0,
+            source_timezone="America/New_York",
+            raw_payload_ref="test://m1",
+            processing_version="0.1.0",
+        )
     )
-    db_session.add(m1)
     db_session.flush()
 
-    m_overlap = EntityMetadataHistory(
-        entity_id=eid,
-        legal_name="Test Corp Overlap",
-        listing_status="ACTIVE",
-        primary_exchange="XNYS",
-        currency="USD",
-        valid_from=t2,
-        valid_to=None,
-        source_provider="test_suite",
-        source_record_id="m2",
-        source_published_at=t2,
-        source_timezone="America/New_York",
-        raw_payload_ref="test://m2",
-        processing_version="0.1.0",
+    db_session.add(
+        EntityMetadataHistory(
+            entity_id=eid,
+            legal_name="Test Corp Overlap",
+            listing_status="ACTIVE",
+            primary_exchange="XNYS",
+            currency="USD",
+            valid_from=t2,
+            valid_to=None,
+            source_provider="test_suite",
+            source_record_id="m2",
+            source_published_at=t2,
+            source_timezone="America/New_York",
+            raw_payload_ref="test://m2",
+            processing_version="0.1.0",
+        )
     )
-    db_session.add(m_overlap)
-    with pytest.raises(IntegrityError):
+    with pytest.raises((IntegrityError, OperationalError)):
+        db_session.flush()
+    db_session.rollback()
+
+    db_session.add(
+        Entity(
+            entity_id=eid2,
+            entity_type="EQUITY",
+            primary_country="US",
+            cik=f"0002{str(eid2.int)[:6]}",
+            source_provider="test_suite",
+            source_record_id=f"ent2-{eid2}",
+            raw_payload_ref="test://entity2",
+            processing_version="0.1.0",
+        )
+    )
+    db_session.flush()
+    db_session.add(
+        SecurityIdentifier(
+            entity_id=eid2,
+            exchange="XNYS",
+            id_type="TICKER",
+            id_value=f"SYMCOL_{str(eid2.int)[:4]}",
+            valid_from=t0,
+            valid_to=t1,
+            source_provider="test_suite",
+            source_record_id="s1",
+            raw_payload_ref="test://s1",
+            processing_version="0.1.0",
+        )
+    )
+    db_session.flush()
+
+    db_session.add(
+        SecurityIdentifier(
+            entity_id=eid2,
+            exchange="XNYS",
+            id_type="TICKER",
+            id_value=f"SYMCOL_{str(eid2.int)[:4]}",
+            valid_from=t2,
+            valid_to=None,
+            source_provider="test_suite",
+            source_record_id="s2",
+            raw_payload_ref="test://s2",
+            processing_version="0.1.0",
+        )
+    )
+    with pytest.raises((IntegrityError, OperationalError)):
         db_session.flush()
     db_session.rollback()
 
@@ -234,4 +298,16 @@ def test_as_of_identifier_and_idempotent_upserts(db_session: Session) -> None:
     f1 = upsert_filing(db_session, filing_row)
     f2 = upsert_filing(db_session, filing_row)
     assert f1 == f2
+    db_session.rollback()
+
+
+@pytest.mark.integration
+def test_calendar_seed_and_dq_pipeline_roundtrip(db_session: Session) -> None:
+    cal = ExchangeCalendarService()
+    synced = cal.sync_to_db(db_session, "XNYS", date(2025, 1, 1), date(2025, 1, 31))
+    assert synced == 31
+    counts = seed_sandbox_universe(db_session)
+    assert counts["entities"] == 12
+    report = DataQualityVerifier().run_db_verification(db_session, persist=True)
+    assert report.failed == 0
     db_session.rollback()

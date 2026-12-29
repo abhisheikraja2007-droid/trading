@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pit_research.db.models import DataQualityAudit, ExchangeSession, Filing, OhlcvDaily
+from pit_research.db.models import DataQualityAudit, Entity, ExchangeSession, Filing, OhlcvDaily
 from pit_research.ingestion.base import IngestedFiling, IngestedOhlcvBar
 
 
@@ -194,6 +194,26 @@ class DataQualityVerifier:
                 severity="INFO" if session_count > 0 else "WARNING",
                 status="PASS" if session_count > 0 else "FAIL",
                 details={"session_rows": session_count},
+            )
+        )
+
+        orphan_ohlcv = (
+            session.execute(
+                select(OhlcvDaily.entity_id)
+                .outerjoin(Entity, OhlcvDaily.entity_id == Entity.entity_id)
+                .where(Entity.entity_id.is_(None))
+                .distinct()
+            )
+            .scalars()
+            .all()
+        )
+        outcomes.append(
+            DQCheckOutcome(
+                domain="PRICES",
+                check_name="db_ohlcv_entity_referential_integrity",
+                severity="ERROR" if orphan_ohlcv else "INFO",
+                status="FAIL" if orphan_ohlcv else "PASS",
+                details={"orphan_entity_count": len(orphan_ohlcv)},
             )
         )
 

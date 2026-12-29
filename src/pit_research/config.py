@@ -12,7 +12,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    database_url: str = Field(default="postgresql+psycopg://postgres:postgres@localhost:5432/pit_research")
+    database_url: str = Field(default="mysql+pymysql://root:root@127.0.0.1:3306/pit_research?charset=utf8mb4")
     test_database_url: str | None = Field(default=None)
     sec_user_agent: str = Field(default="PiTResearchPlatform/0.1 (research@example.com)")
     sec_rate_limit_rps: float = Field(default=8.0, gt=0.0, le=10.0)

@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from pit_research.config import get_settings
+from pit_research.db.engine import _normalize_mariadb_url
 from pit_research.db.models import Base
 
 config = context.config
@@ -14,7 +15,7 @@ target_metadata = Base.metadata
 
 
 def get_url() -> str:
-    return get_settings().database_url
+    return _normalize_mariadb_url(get_settings().database_url)
 
 
 def run_migrations_offline() -> None:

@@ -252,7 +252,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const data = await res.json();
       const badge = document.getElementById("dbStatusBadge");
       if (data.database_connected) {
-        badge.textContent = "LIVE POSTGRESQL + TIMESCALEDB";
+        badge.textContent = "LIVE MARIADB";
         badge.className = "badge ok";
       } else {
         badge.textContent = "DB DISCONNECTED (SANDBOX SPEC MODE)";

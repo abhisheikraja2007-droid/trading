@@ -1,21 +1,25 @@
 services:
-  timescaledb:
-    image: timescale/timescaledb:latest-pg16
-    container_name: pit_timescaledb
+  mariadb:
+    image: mariadb:11.4
+    container_name: pit_mariadb
     restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      - --sql-mode=STRICT_ALL_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: pit_research
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: pit_research
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - timescaledb_data:/var/lib/postgresql/data
+      - mariadb_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d pit_research"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  timescaledb_data:
+  mariadb_data:
