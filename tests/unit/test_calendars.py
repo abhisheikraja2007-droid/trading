@@ -100,7 +100,11 @@ def test_weekends_full_holidays_and_half_days() -> None:
     ]:
         assert map_to_next_exec_session_open_utc(dt, "XNYS") == tuesday_open
 
-    # Indian Republic Day (Jan 26 2025 is Sunday; Gandhi Jayanti Oct 2 2025 is Thursday holiday)
+    # US Full Holiday: Jan 9, 2025 (Jimmy Carter National Day of Mourning) & MLK Day (Jan 20)
+    jan9_mourning = datetime(2025, 1, 9, 9, 0, 0, tzinfo=ny).astimezone(UTC)
+    assert map_to_next_exec_session_open_utc(jan9_mourning, "XNYS") == datetime(2025, 1, 10, 14, 30, 0, tzinfo=UTC)
+
+    # Indian Gandhi Jayanti (Oct 2, 2025 is Thursday holiday)
     ist = ZoneInfo("Asia/Kolkata")
     oct2_holiday = datetime(2025, 10, 2, 9, 0, 0, tzinfo=ist).astimezone(UTC)
     assert map_to_next_exec_session_open_utc(oct2_holiday, "XNSE") == datetime(2025, 10, 3, 3, 45, 0, tzinfo=UTC)

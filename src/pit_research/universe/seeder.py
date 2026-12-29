@@ -5,7 +5,9 @@ from typing import Any
 from uuid import UUID, uuid5
 
 import httpx
+import pandas as pd
 import yfinance as yf
+from sqlalchemy import select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
@@ -21,15 +23,16 @@ from pit_research.ingestion.base import RawPayloadStore, TokenBucketRateLimiter
 
 UNIVERSE_NAMESPACE = UUID("8b7d4c4a-9e3c-4f2d-8f5b-6b7c8d9e0f10")
 DEFAULT_UNIVERSE_NAME = "CROSS_MARKET_LIVE_V1"
+SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SEC_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik10}.json"
 
 
 @dataclass(frozen=True, slots=True)
 class UsTarget:
-    cik: str
-    fallback_ticker: str
+    ticker: str
     fallback_exchange: str
     entity_type: str = "EQUITY"
+    delisted_cik: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,12 +44,12 @@ class IndiaTarget:
 
 
 US_WATCHLIST: tuple[UsTarget, ...] = (
-    UsTarget(cik="0000884394", fallback_ticker="SPY", fallback_exchange="XNYS", entity_type="ETF"),
-    UsTarget(cik="0000320193", fallback_ticker="AAPL", fallback_exchange="XNAS"),
-    UsTarget(cik="0000789019", fallback_ticker="MSFT", fallback_exchange="XNAS"),
-    UsTarget(cik="0001326801", fallback_ticker="META", fallback_exchange="XNAS"),
-    UsTarget(cik="0001418091", fallback_ticker="TWTR", fallback_exchange="XNYS"),
-    UsTarget(cik="0000719739", fallback_ticker="SIVB", fallback_exchange="XNAS"),
+    UsTarget(ticker="SPY", fallback_exchange="XNYS", entity_type="ETF", delisted_cik="0000884394"),
+    UsTarget(ticker="AAPL", fallback_exchange="XNAS"),
+    UsTarget(ticker="MSFT", fallback_exchange="XNAS"),
+    UsTarget(ticker="META", fallback_exchange="XNAS"),
+    UsTarget(ticker="TWTR", fallback_exchange="XNYS", delisted_cik="0001418091"),
+    UsTarget(ticker="SIVB", fallback_exchange="XNAS", delisted_cik="0000719739"),
 )
 
 INDIA_WATCHLIST: tuple[IndiaTarget, ...] = (
@@ -127,6 +130,19 @@ def _find_delisting_date(submissions: dict[str, Any]) -> datetime | None:
     return None
 
 
+def _earliest_sec_filing_date(submissions: dict[str, Any], fallback: datetime) -> datetime:
+    recent = submissions.get("filings", {}).get("recent", {})
+    dates = recent.get("filingDate", [])
+    parsed: list[datetime] = []
+    for d in dates:
+        if isinstance(d, str) and d.strip():
+            try:
+                parsed.append(datetime.fromisoformat(d.strip()).replace(tzinfo=UTC))
+            except ValueError:
+                continue
+    return min(parsed) if parsed else fallback
+
+
 def _resolve_existing_entity_id(
     session: Session,
     cik10: str | None,
@@ -134,8 +150,6 @@ def _resolve_existing_entity_id(
     source_record_id: str,
     default_eid: UUID,
 ) -> UUID:
-    from sqlalchemy import select
-
     if cik10:
         found = session.execute(select(Entity.entity_id).where(Entity.cik == cik10)).scalar_one_or_none()
         if found is not None:
@@ -147,6 +161,25 @@ def _resolve_existing_entity_id(
         )
     ).scalar_one_or_none()
     return found if found is not None else default_eid
+
+
+def fetch_sec_ticker_to_cik_map(
+    client: httpx.Client,
+    store: RawPayloadStore,
+    limiter: TokenBucketRateLimiter,
+) -> dict[str, str]:
+    limiter.acquire()
+    resp = client.get(SEC_TICKERS_URL)
+    resp.raise_for_status()
+    payload = resp.json()
+    store.save_json("sec_edgar", "company_tickers", payload)
+    mapping: dict[str, str] = {}
+    for entry in payload.values():
+        t = str(entry.get("ticker") or "").strip().upper()
+        cik_int = entry.get("cik_str")
+        if t and cik_int is not None:
+            mapping[t] = str(cik_int).zfill(10)
+    return mapping
 
 
 def seed_live_universe(
@@ -171,22 +204,27 @@ def seed_live_universe(
         timeout=settings.http_timeout_seconds,
         headers={"User-Agent": ua, "Accept": "application/json"},
     ) as client:
+        ticker_to_cik = fetch_sec_ticker_to_cik_map(client, store, limiter)
+
         for target in US_WATCHLIST:
-            cik10 = target.cik.zfill(10)
+            resolved_cik = ticker_to_cik.get(target.ticker.upper()) or target.delisted_cik
+            if not resolved_cik:
+                raise LookupError(f"Could not resolve SEC CIK for {target.ticker} from live company_tickers.json.")
+            cik10 = resolved_cik.zfill(10)
             limiter.acquire()
             resp = client.get(SEC_SUBMISSIONS_URL.format(cik10=cik10))
             resp.raise_for_status()
             sub = resp.json()
             raw_ref, _ = store.save_json("sec_edgar", f"entity_submissions_{cik10}", sub)
 
-            legal_name = str(sub.get("name") or target.fallback_ticker).strip()
+            legal_name = str(sub.get("name") or target.ticker).strip()
             tickers = [str(t).strip() for t in (sub.get("tickers") or []) if t]
             exchanges = [str(e).strip() for e in (sub.get("exchanges") or []) if e]
             sector = str(sub.get("sicDescription") or "Unknown").strip()
             delist_dt = _find_delisting_date(sub) if (target.entity_type == "EQUITY" and len(tickers) == 0) else None
             is_delisted = (target.entity_type == "EQUITY") and (len(tickers) == 0)
             status = "DELISTED" if is_delisted else "ACTIVE"
-            primary_ticker = tickers[0] if tickers else target.fallback_ticker
+            primary_ticker = tickers[0] if tickers else target.ticker
             primary_exchange = _sec_exchange_to_mic(exchanges[0] if exchanges else None, target.fallback_exchange)
 
             eid = _resolve_existing_entity_id(
@@ -273,7 +311,7 @@ def seed_live_universe(
             )
 
             if target.entity_type == "EQUITY":
-                mem_start = datetime(2015, 1, 1, tzinfo=UTC)
+                mem_start = min(id_start, _earliest_sec_filing_date(sub, id_start))
                 if delist_dt is not None and delist_dt > mem_start:
                     mem_rows.append(
                         {
@@ -329,7 +367,9 @@ def seed_live_universe(
                     )
 
     for in_target in INDIA_WATCHLIST:
-        info = yf.Ticker(in_target.yahoo_symbol).info or {}
+        yf_ticker = yf.Ticker(in_target.yahoo_symbol)
+        info = yf_ticker.info or {}
+        hist_max = yf_ticker.history(period="max", auto_adjust=False)
         raw_ref, _ = store.save_json("yfinance", f"entity_info_{in_target.yahoo_symbol}", info)
         legal_name = str(info.get("longName") or info.get("shortName") or in_target.yahoo_symbol).strip()
         sector = str(info.get("sector") or ("Index" if in_target.entity_type == "INDEX" else "Unknown")).strip()
@@ -339,6 +379,15 @@ def seed_live_universe(
             if in_target.yahoo_symbol.startswith("^")
             else in_target.yahoo_symbol.removesuffix(".NS")
         )
+        if hist_max is not None and not hist_max.empty:
+            first_ts = (
+                pd.Timestamp(hist_max.index[0]).tz_convert("UTC")
+                if pd.Timestamp(hist_max.index[0]).tzinfo
+                else pd.Timestamp(hist_max.index[0], tz="UTC")
+            )
+            start_dt = first_ts.to_pydatetime()
+        else:
+            start_dt = now_utc
 
         eid = _resolve_existing_entity_id(
             session,
@@ -368,7 +417,6 @@ def seed_live_universe(
                 "processing_version": processing_version,
             }
         )
-        start_dt = datetime(2005, 1, 1, 3, 45, tzinfo=UTC)
         meta_rows.append(
             {
                 "id": deterministic_id(f"meta:{eid}:base"),
@@ -438,7 +486,7 @@ def seed_live_universe(
                     "market": "IN",
                     "membership_status": "INCLUDED",
                     "reason": "Live Yahoo Finance NSE equity",
-                    "valid_from": datetime(2015, 1, 1, tzinfo=UTC),
+                    "valid_from": start_dt,
                     "valid_to": None,
                     "source_provider": "yfinance",
                     "source_record_id": f"{universe_name}-{nse_ticker}",

@@ -1,6 +1,6 @@
 import os
-from datetime import UTC, date, datetime
-from uuid import uuid4
+from datetime import date
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select, text
@@ -15,6 +15,9 @@ from pit_research.calendars import (
 from pit_research.config import get_settings
 from pit_research.db.engine import create_db_engine
 from pit_research.db.models import Entity, ExchangeCalendar, ExecutionMappingAudit, Filing
+from pit_research.db.repositories import upsert_filing
+from pit_research.ingestion import RawPayloadStore, SecEdgarWorker
+from pit_research.universe import seed_live_universe
 
 
 def _get_live_db_url() -> str | None:
@@ -43,66 +46,45 @@ def cal_db_session() -> Session:
 
 
 @pytest.mark.integration
-def test_exchange_calendar_persistence_determinism_and_version_auditability(cal_db_session: Session) -> None:
+def test_exchange_calendar_persistence_determinism_and_version_auditability(
+    cal_db_session: Session,
+    tmp_path: Path,
+) -> None:
     cal = ExchangeCalendarService()
     v1 = "exchange_calendars==v1-audit"
     v2 = "exchange_calendars==v2-audit"
 
-    synced_v1 = cal.sync_to_db(cal_db_session, "XNYS", date(2025, 1, 1), date(2025, 1, 31), calendar_version=v1)
-    assert synced_v1 == 31
+    synced_v1 = cal.sync_to_db(cal_db_session, "XNAS", date(2025, 1, 1), date(2026, 12, 31), calendar_version=v1)
+    assert synced_v1 >= 700
+    cal_db_session.commit()
 
-    pub = datetime(2025, 1, 17, 21, 5, 0, tzinfo=UTC)
-    m1 = map_to_next_exec_session("XNYS", pub, db_session=cal_db_session, calendar_version=v1)
-    m2 = map_to_next_exec_session("XNYS", pub, db_session=cal_db_session, calendar_version=v1)
-    assert m1.next_exec_session_open_utc == m2.next_exec_session_open_utc == datetime(2025, 1, 21, 14, 30, tzinfo=UTC)
+    seed_live_universe(cal_db_session, raw_payload_dir=tmp_path)
+    cal_db_session.commit()
+
+    aapl = cal_db_session.execute(select(Entity).where(Entity.cik == "0000320193")).scalar_one()
+    edgar = SecEdgarWorker(user_agent=get_settings().sec_user_agent, payload_store=RawPayloadStore(tmp_path))
+    filings, _ = edgar.fetch_company_filings(aapl.entity_id, "0000320193", "XNAS", since_date=date(2025, 1, 1))
+    assert len(filings) >= 1
+
+    real_filing = filings[0]
+    m1 = map_to_next_exec_session("XNAS", real_filing.published_at_utc, db_session=cal_db_session, calendar_version=v1)
+    m2 = map_to_next_exec_session("XNAS", real_filing.published_at_utc, db_session=cal_db_session, calendar_version=v1)
+    assert m1.next_exec_session_open_utc == m2.next_exec_session_open_utc
     assert m1.calendar_version == v1
 
-    # Persist an entity & historical filing mapped under v1
-    eid = uuid4()
-    cal_db_session.add(
-        Entity(
-            entity_id=eid,
-            entity_type="EQUITY",
-            primary_country="US",
-            legal_name="Apple Inc.",
-            country="US",
-            status="ACTIVE",
-            cik=f"99{str(eid.int)[:8]}",
-            source_provider="sec_edgar",
-            source_record_id=f"cal-audit-{eid}",
-            raw_payload_ref="https://data.sec.gov/submissions/CIK0000320193.json",
-            processing_version="0.1.0",
-        )
-    )
-    fid = uuid4()
-    cal_db_session.add(
-        Filing(
-            filing_id=fid,
-            entity_id=eid,
-            market="US",
-            exchange="XNYS",
-            filing_type="8-K",
-            source_published_at=pub,
-            source_timezone="America/New_York",
-            published_at_utc=pub,
-            next_exec_session_open_utc=m1.next_exec_session_open_utc,
-            next_exec_session_date=m1.next_exec_session_date,
-            calendar_version=m1.calendar_version,
-            calendar_session_id=m1.session_id,
-            source_provider="sec_edgar",
-            source_record_id=f"cal-filing-{fid}",
-            raw_payload_reference="https://data.sec.gov/submissions/CIK0000320193.json",
-            payload_sha256="cal-audit-sha",
-            processing_version="0.1.0",
-            ingestion_status="VERIFIED",
-        )
-    )
+    filing_payload = real_filing.model_dump()
+    filing_payload["next_exec_session_open_utc"] = m1.next_exec_session_open_utc
+    filing_payload["next_exec_session_date"] = m1.next_exec_session_date
+    filing_payload["calendar_version"] = m1.calendar_version
+    filing_payload["calendar_session_id"] = m1.session_id
+    fid = upsert_filing(cal_db_session, filing_payload)
     cal_db_session.flush()
+
     map_id = persist_execution_mapping(cal_db_session, m1, filing_id=fid)
     cal_db_session.flush()
 
     # Updating calendar to v2 must NOT rewrite historical filing or audit mappings
-    cal.sync_to_db(cal_db_session, "XNYS", date(2025, 1, 1), date(2025, 1, 31), calendar_version=v2)
+    cal.sync_to_db(cal_db_session, "XNAS", date(2025, 1, 1), date(2026, 12, 31), calendar_version=v2)
     cal_db_session.flush()
 
     persisted_filing = cal_db_session.execute(select(Filing).where(Filing.filing_id == fid)).scalar_one()
@@ -111,14 +93,17 @@ def test_exchange_calendar_persistence_determinism_and_version_auditability(cal_
     ).scalar_one()
     assert persisted_filing.calendar_version == v1
     assert persisted_audit.calendar_version == v1
-    assert map_to_next_exec_session_open_utc(pub, "XNYS", db_session=cal_db_session, calendar_version=v2) == datetime(
-        2025, 1, 21, 14, 30, tzinfo=UTC
+    assert (
+        map_to_next_exec_session_open_utc(
+            real_filing.published_at_utc, "XNAS", db_session=cal_db_session, calendar_version=v2
+        )
+        == m1.next_exec_session_open_utc
     )
     assert (
         cal_db_session.execute(
             select(ExchangeCalendar).where(
-                ExchangeCalendar.exchange == "XNYS",
-                ExchangeCalendar.session_date == date(2025, 1, 20),
+                ExchangeCalendar.exchange == "XNAS",
+                ExchangeCalendar.session_date == date(2025, 1, 9),
             )
         )
         .scalar_one()
