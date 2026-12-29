@@ -7,11 +7,22 @@ import pandas as pd
 import yfinance as yf
 
 from pit_research.calendars import ExchangeCalendarService
-from pit_research.db.temporal import ALLOWED_EXCHANGE_TIMEZONES
+from pit_research.db.temporal import ALLOWED_EXCHANGE_TIMEZONES, ensure_utc, normalize_to_utc
 from pit_research.ingestion.base import (
     IngestedCorporateAction,
     IngestedOhlcvBar,
     RawPayloadStore,
+)
+from pit_research.ingestion.contracts import (
+    FailureReason,
+    IngestionIssue,
+    ProviderFetchResult,
+    WorkerStatus,
+)
+from pit_research.ingestion.retry import (
+    ConfigurableRateLimiter,
+    RetryConfig,
+    execute_with_retry,
 )
 
 
@@ -33,11 +44,42 @@ def _to_decimal(val: Any) -> Decimal | None:
     return Decimal(str(round(float(val), 6)))
 
 
+def _default_session_close_utc(bar_date: date, exchange: str, tz_name: str) -> datetime:
+    close_hour, close_minute = (15, 30) if exchange in ("XNSE", "XBOM") else (16, 0)
+    return normalize_to_utc(datetime(bar_date.year, bar_date.month, bar_date.day, close_hour, close_minute), tz_name)
+
+
 class YahooFinancePriceProvider:
-    def __init__(self, payload_store: RawPayloadStore, processing_version: str = "0.1.0") -> None:
+    provider_name: str = "yfinance"
+
+    def __init__(
+        self,
+        payload_store: RawPayloadStore,
+        processing_version: str = "0.1.0",
+        retry_config: RetryConfig | None = None,
+        rate_limiter: ConfigurableRateLimiter | None = None,
+    ) -> None:
         self.payload_store = payload_store
         self.processing_version = processing_version
         self.calendar_service = ExchangeCalendarService()
+        self.retry_config = retry_config or RetryConfig(max_attempts=3, base_delay_seconds=0.5, max_delay_seconds=10.0)
+        self.rate_limiter = rate_limiter or ConfigurableRateLimiter(requests_per_second=5.0, burst_capacity=2)
+
+    def _download_history(self, symbol: str, start_date: date, end_date: date) -> tuple[pd.DataFrame, int]:
+        end_exclusive = (pd.Timestamp(end_date) + pd.Timedelta(days=1)).date().isoformat()
+
+        def _call() -> pd.DataFrame:
+            ticker = yf.Ticker(symbol)
+            return ticker.history(
+                start=start_date.isoformat(),
+                end=end_exclusive,
+                interval="1d",
+                auto_adjust=False,
+                actions=True,
+            )
+
+        hist, outcome = execute_with_retry(_call, config=self.retry_config, rate_limiter=self.rate_limiter)
+        return hist, outcome.retries_attempted
 
     def fetch_daily_history(
         self,
@@ -48,19 +90,74 @@ class YahooFinancePriceProvider:
         start_date: date,
         end_date: date,
     ) -> tuple[list[IngestedOhlcvBar], list[IngestedCorporateAction], list[str]]:
-        issues: list[str] = []
-        retrieved_at = datetime.now(UTC)
-        ticker = yf.Ticker(symbol)
-        hist = ticker.history(
-            start=start_date.isoformat(),
-            end=(pd.Timestamp(end_date) + pd.Timedelta(days=1)).date().isoformat(),
-            interval="1d",
-            auto_adjust=False,
-            actions=True,
+        res = self.fetch_daily_history_result(
+            entity_id=entity_id,
+            symbol=symbol,
+            exchange=exchange,
+            currency=currency,
+            start_date=start_date,
+            end_date=end_date,
         )
+        return res.ohlcv_bars, res.corporate_actions, res.issues
+
+    def fetch_daily_history_result(
+        self,
+        entity_id: UUID,
+        symbol: str,
+        exchange: str,
+        currency: str,
+        start_date: date,
+        end_date: date,
+    ) -> ProviderFetchResult:
+        issues: list[str] = []
+        structured_issues: list[IngestionIssue] = []
+        retrieved_at = datetime.now(UTC)
+
+        try:
+            hist, retries_attempted = self._download_history(symbol, start_date, end_date)
+        except Exception as exc:
+            msg = f"yfinance fetch failed for {symbol} ({exchange}) [{start_date}, {end_date}]: {exc}"
+            structured_issues.append(
+                IngestionIssue(
+                    entity_id=entity_id,
+                    ticker=symbol,
+                    exchange=exchange,
+                    source_provider=self.provider_name,
+                    failure_reason="SOURCE_INACCESSIBLE",
+                    status="FAILED",
+                    message=msg,
+                )
+            )
+            return ProviderFetchResult(
+                provider=self.provider_name,
+                status="FAILED",
+                structured_issues=structured_issues,
+                issues=[msg],
+            )
+
         if hist is None or hist.empty:
-            issues.append(f"No OHLCV data returned by yfinance for {symbol} ({exchange}) [{start_date}, {end_date}].")
-            return [], [], issues
+            msg = (
+                f"No OHLCV data returned by yfinance for {symbol} ({exchange}) [{start_date}, {end_date}]; "
+                "symbol may be delisted or historical coverage unavailable."
+            )
+            structured_issues.append(
+                IngestionIssue(
+                    entity_id=entity_id,
+                    ticker=symbol,
+                    exchange=exchange,
+                    source_provider=self.provider_name,
+                    failure_reason="HISTORICAL_COVERAGE_UNAVAILABLE",
+                    status="FAILED",
+                    message=msg,
+                )
+            )
+            return ProviderFetchResult(
+                provider=self.provider_name,
+                status="FAILED",
+                structured_issues=structured_issues,
+                issues=[msg],
+                retries_attempted=retries_attempted,
+            )
 
         raw_records = hist.reset_index().to_dict(orient="records")
         raw_ref, _ = self.payload_store.save_json("yfinance", f"ohlcv_{symbol}", raw_records)
@@ -80,9 +177,9 @@ class YahooFinancePriceProvider:
             seen_dates.add(bar_date)
             session_rec = session_by_date.get(bar_date)
             trade_ts_utc = (
-                session_rec.session_close_utc
+                ensure_utc(session_rec.session_close_utc)
                 if session_rec is not None and session_rec.session_close_utc is not None
-                else datetime(bar_date.year, bar_date.month, bar_date.day, 16, 0, tzinfo=UTC)
+                else _default_session_close_utc(bar_date, exchange, tz_name)
             )
             open_p = _to_decimal(row.get("Open"))
             high_p = _to_decimal(row.get("High"))
@@ -189,19 +286,21 @@ class YahooFinancePriceProvider:
                     )
                 )
 
+        missing_dates: list[date] = []
         for trading_date, s_rec in session_by_date.items():
             if (
                 trading_date not in seen_dates
                 and s_rec.session_close_utc is not None
-                and s_rec.session_close_utc <= retrieved_at
+                and ensure_utc(s_rec.session_close_utc) <= retrieved_at
             ):
+                missing_dates.append(trading_date)
                 issues.append(f"Missing OHLCV bar on {symbol} ({exchange}) for trading session {trading_date}.")
                 bars.append(
                     IngestedOhlcvBar(
                         entity_id=entity_id,
                         exchange=exchange,
                         trade_date=trading_date,
-                        timestamp=s_rec.session_close_utc,
+                        timestamp=ensure_utc(s_rec.session_close_utc),
                         currency=currency,
                         adjustment_method="RAW_UNADJUSTED",
                         is_missing=True,
@@ -214,4 +313,32 @@ class YahooFinancePriceProvider:
                     )
                 )
 
-        return bars, actions, issues
+        if missing_dates:
+            reason: FailureReason = "NO_SOURCE_RECORD"
+            structured_issues.append(
+                IngestionIssue(
+                    entity_id=entity_id,
+                    ticker=symbol,
+                    exchange=exchange,
+                    source_provider=self.provider_name,
+                    failure_reason=reason,
+                    status="PARTIAL" if seen_dates else "FAILED",
+                    message=(
+                        f"{len(missing_dates)} trading session(s) missing OHLCV bars for {symbol} ({exchange}) "
+                        f"in [{start_date}, {end_date}]."
+                    ),
+                    details={"missing_dates_count": len(missing_dates), "first_missing": missing_dates[0].isoformat()},
+                )
+            )
+
+        status: WorkerStatus = "OK" if seen_dates and not issues else ("PARTIAL" if seen_dates else "FAILED")
+        return ProviderFetchResult(
+            provider=self.provider_name,
+            status=status,
+            ohlcv_bars=bars,
+            corporate_actions=actions,
+            structured_issues=structured_issues,
+            issues=issues,
+            retries_attempted=retries_attempted,
+            metadata={"symbol": symbol, "exchange": exchange, "trading_days_found": len(seen_dates)},
+        )

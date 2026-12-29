@@ -1,0 +1,2470 @@
+{
+  "generated_at_utc": "2026-12-29T21:20:53.579287+00:00",
+  "universe_name": "SANDBOX_48_V1",
+  "run_id": "08e3bc89-eebb-4f42-a752-70327baed87a",
+  "metrics": {
+    "run_id": "08e3bc89-eebb-4f42-a752-70327baed87a",
+    "worker_name": "sandbox_48_pipeline",
+    "market": "ALL",
+    "started_at_utc": "2026-12-29T21:15:35.424191Z",
+    "finished_at_utc": "2026-12-29T21:20:53.579167Z",
+    "duration_seconds": 318.154976,
+    "entities_total": 48,
+    "entities_succeeded": 39,
+    "entities_partial": 9,
+    "entities_blocked": 0,
+    "entities_failed": 0,
+    "filings_fetched": 18839,
+    "filings_persisted": 18839,
+    "filings_rejected": 0,
+    "ohlcv_bars_fetched": 41947,
+    "ohlcv_bars_persisted": 41947,
+    "corporate_actions_fetched": 206,
+    "corporate_actions_persisted": 206,
+    "missing_bars_flagged": 871,
+    "retries_attempted": 0,
+    "http_requests_total": 35,
+    "failure_breakdown": {
+      "HISTORICAL_COVERAGE_UNAVAILABLE": 5,
+      "NO_SOURCE_RECORD": 10,
+      "SOURCE_INACCESSIBLE": 1
+    },
+    "provider_statuses": {
+      "sec_edgar": "OK",
+      "yfinance": "OK",
+      "nse_india": "OK",
+      "bse_india": "OK"
+    }
+  },
+  "market_summary": {
+    "IN": {
+      "entities_total": 24,
+      "entities_with_filings": 22,
+      "entities_with_prices": 22,
+      "entities_with_corporate_actions": 23,
+      "filings_total": 14626,
+      "ohlcv_bars_total": 21304,
+      "missing_bars_total": 484,
+      "corporate_actions_total": 67
+    },
+    "US": {
+      "entities_total": 24,
+      "entities_with_filings": 20,
+      "entities_with_prices": 21,
+      "entities_with_corporate_actions": 22,
+      "filings_total": 4213,
+      "ohlcv_bars_total": 20655,
+      "missing_bars_total": 387,
+      "corporate_actions_total": 147
+    }
+  },
+  "provider_summary": {
+    "bse_india": {
+      "ok": 23,
+      "partial": 0,
+      "blocked": 0,
+      "failed": 1,
+      "records_ingested": 7351,
+      "records_rejected": 0
+    },
+    "nse_india": {
+      "ok": 24,
+      "partial": 0,
+      "blocked": 0,
+      "failed": 0,
+      "records_ingested": 7275,
+      "records_rejected": 0
+    },
+    "yfinance": {
+      "ok": 40,
+      "partial": 6,
+      "blocked": 0,
+      "failed": 2,
+      "records_ingested": 41947,
+      "records_rejected": 0
+    },
+    "sec_edgar": {
+      "ok": 20,
+      "partial": 4,
+      "blocked": 0,
+      "failed": 0,
+      "records_ingested": 4213,
+      "records_rejected": 0
+    }
+  },
+  "dq_report": {
+    "run_id": "aef5dbe3-4b45-4a46-bf3a-a649daa0948a",
+    "checked_at_utc": "2026-12-29T21:20:53.828129Z",
+    "passed": 4,
+    "failed": 2,
+    "blocked": 0,
+    "outcomes": [
+      {
+        "domain": "FILINGS",
+        "check_name": "db_filings_no_lookahead",
+        "severity": "INFO",
+        "status": "PASS",
+        "entity_id": null,
+        "exchange": null,
+        "source_provider": null,
+        "details": {}
+      },
+      {
+        "domain": "PRICES",
+        "check_name": "db_missing_ohlcv_audit",
+        "severity": "WARNING",
+        "status": "FAIL",
+        "entity_id": null,
+        "exchange": null,
+        "source_provider": null,
+        "details": {
+          "missing_bars_count": 872
+        }
+      },
+      {
+        "domain": "CALENDAR",
+        "check_name": "db_exchange_sessions_populated",
+        "severity": "INFO",
+        "status": "PASS",
+        "entity_id": null,
+        "exchange": null,
+        "source_provider": null,
+        "details": {
+          "session_rows": 10228
+        }
+      },
+      {
+        "domain": "PRICES",
+        "check_name": "db_ohlcv_entity_referential_integrity",
+        "severity": "INFO",
+        "status": "PASS",
+        "entity_id": null,
+        "exchange": null,
+        "source_provider": null,
+        "details": {
+          "orphan_entity_count": 0
+        }
+      },
+      {
+        "domain": "FILINGS",
+        "check_name": "db_filings_period_end_separation",
+        "severity": "INFO",
+        "status": "PASS",
+        "entity_id": null,
+        "exchange": null,
+        "source_provider": null,
+        "details": {
+          "matching_filing_ids": [],
+          "count": 0
+        }
+      },
+      {
+        "domain": "FILINGS",
+        "check_name": "db_ingestion_checkpoint_health",
+        "severity": "ERROR",
+        "status": "FAIL",
+        "entity_id": null,
+        "exchange": null,
+        "source_provider": null,
+        "details": {
+          "total_checkpoints": 120,
+          "ok": 107,
+          "partial": 10,
+          "blocked": 0,
+          "failed": 3
+        }
+      }
+    ]
+  },
+  "entities": [
+    {
+      "entity_id": "93c86c18-9d95-5680-9bcd-518ec8a32b6d",
+      "ticker": "HDFCBANK",
+      "legal_name": "HDFC Bank Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE040A01034",
+      "filings_count": 598,
+      "filings_by_provider": {
+        "bse_india": 308,
+        "nse_india": 290
+      },
+      "earliest_filing_utc": "2024-12-30T15:37:22.603000+00:00",
+      "latest_filing_utc": "2026-12-24T07:13:56+00:00",
+      "ohlcv_bars_count": 993,
+      "raw_bars_count": 496,
+      "adjusted_bars_count": 496,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 4,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 308,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 290,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "a0ed2df6-3ceb-597e-9f16-fc6eacf1f6a0",
+      "ticker": "RELIANCE",
+      "legal_name": "Reliance Industries Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE002A01018",
+      "filings_count": 669,
+      "filings_by_provider": {
+        "bse_india": 342,
+        "nse_india": 327
+      },
+      "earliest_filing_utc": "2024-12-30T17:18:32+00:00",
+      "latest_filing_utc": "2026-12-29T11:55:21+00:00",
+      "ohlcv_bars_count": 993,
+      "raw_bars_count": 496,
+      "adjusted_bars_count": 496,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 342,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 327,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "22a1c8ef-70d1-519d-8463-597f8dd5f24a",
+      "ticker": "TCS",
+      "legal_name": "Tata Consultancy Services Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE467B01029",
+      "filings_count": 748,
+      "filings_by_provider": {
+        "bse_india": 385,
+        "nse_india": 363
+      },
+      "earliest_filing_utc": "2024-12-31T10:47:15.937000+00:00",
+      "latest_filing_utc": "2026-12-29T13:34:24+00:00",
+      "ohlcv_bars_count": 993,
+      "raw_bars_count": 496,
+      "adjusted_bars_count": 496,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 385,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 363,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "db640bd9-d12c-5682-9ef9-493f94c5b0e9",
+      "ticker": "AXISBANK",
+      "legal_name": "Axis Bank Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE238A01034",
+      "filings_count": 934,
+      "filings_by_provider": {
+        "bse_india": 478,
+        "nse_india": 456
+      },
+      "earliest_filing_utc": "2024-12-31T12:23:26+00:00",
+      "latest_filing_utc": "2026-12-29T12:33:34.270000+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 478,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 456,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "da1ff75f-8681-56c4-a431-1d2bc60f3246",
+      "ticker": "BAJFINANCE",
+      "legal_name": "Bajaj Finance Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE296A01032",
+      "filings_count": 527,
+      "filings_by_provider": {
+        "bse_india": 272,
+        "nse_india": 255
+      },
+      "earliest_filing_utc": "2025-01-03T17:31:43.293000+00:00",
+      "latest_filing_utc": "2026-12-29T11:10:32.957000+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 4,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 272,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 255,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "fd192ff1-b99b-5391-8cdc-f83152215f01",
+      "ticker": "BHARTIARTL",
+      "legal_name": "Bharti Airtel Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE397D01024",
+      "filings_count": 894,
+      "filings_by_provider": {
+        "bse_india": 459,
+        "nse_india": 435
+      },
+      "earliest_filing_utc": "2024-12-30T17:14:08+00:00",
+      "latest_filing_utc": "2026-12-29T13:31:06+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 459,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 435,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "8c2470ba-608c-5eae-9d80-435f3865c89c",
+      "ticker": "DHFL",
+      "legal_name": "Piramal Finance",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "DELISTED",
+      "cik": null,
+      "isin": null,
+      "filings_count": 0,
+      "filings_by_provider": {},
+      "earliest_filing_utc": null,
+      "latest_filing_utc": null,
+      "ohlcv_bars_count": 0,
+      "raw_bars_count": 0,
+      "adjusted_bars_count": 0,
+      "missing_bars_count": 0,
+      "earliest_trade_date": null,
+      "latest_trade_date": null,
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "FAILED",
+          "failure_reason": "HISTORICAL_COVERAGE_UNAVAILABLE",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        }
+      ]
+    },
+    {
+      "entity_id": "ba2546c7-7652-5e61-bc11-6949a1eafc03",
+      "ticker": "HCLTECH",
+      "legal_name": "HCL Technologies Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE860A01027",
+      "filings_count": 832,
+      "filings_by_provider": {
+        "bse_india": 427,
+        "nse_india": 405
+      },
+      "earliest_filing_utc": "2025-01-02T15:34:47+00:00",
+      "latest_filing_utc": "2026-12-22T08:35:29.210000+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 427,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-22"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 405,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-22"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "c8e2ab97-f41a-56a9-802d-b9b2019f23c3",
+      "ticker": "HDFC",
+      "legal_name": "Housing Development Finance Corporation",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "MERGED",
+      "cik": null,
+      "isin": null,
+      "filings_count": 0,
+      "filings_by_provider": {},
+      "earliest_filing_utc": null,
+      "latest_filing_utc": null,
+      "ohlcv_bars_count": 0,
+      "raw_bars_count": 0,
+      "adjusted_bars_count": 0,
+      "missing_bars_count": 0,
+      "earliest_trade_date": null,
+      "latest_trade_date": null,
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "FAILED",
+          "failure_reason": "HISTORICAL_COVERAGE_UNAVAILABLE",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        }
+      ]
+    },
+    {
+      "entity_id": "0fd2beb2-4a0a-5103-b6f0-2817ba1b3fd3",
+      "ticker": "HINDUNILVR",
+      "legal_name": "Hindustan Unilever Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE030A01027",
+      "filings_count": 458,
+      "filings_by_provider": {
+        "bse_india": 236,
+        "nse_india": 222
+      },
+      "earliest_filing_utc": "2025-01-09T10:09:55.690000+00:00",
+      "latest_filing_utc": "2026-12-24T11:03:22+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 4,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 236,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 222,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "3bb24317-4208-5506-882d-5c260034d9c9",
+      "ticker": "ICICIBANK",
+      "legal_name": "ICICI Bank Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE090A01021",
+      "filings_count": 972,
+      "filings_by_provider": {
+        "bse_india": 497,
+        "nse_india": 475
+      },
+      "earliest_filing_utc": "2024-12-31T04:17:33+00:00",
+      "latest_filing_utc": "2026-12-24T06:28:26+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 497,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 475,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "aafa14b9-925b-5b6f-a3eb-aa0daa6681a7",
+      "ticker": "INFY",
+      "legal_name": "Infosys Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE009A01021",
+      "filings_count": 875,
+      "filings_by_provider": {
+        "bse_india": 423,
+        "nse_india": 452
+      },
+      "earliest_filing_utc": "2025-01-02T12:25:41+00:00",
+      "latest_filing_utc": "2026-12-29T10:24:05.273000+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 4,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 423,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 452,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "d3d77e26-896b-5b43-843b-46cba1b13cd4",
+      "ticker": "ITC",
+      "legal_name": "ITC Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE154A01025",
+      "filings_count": 365,
+      "filings_by_provider": {
+        "bse_india": 189,
+        "nse_india": 176
+      },
+      "earliest_filing_utc": "2024-12-30T10:00:43.517000+00:00",
+      "latest_filing_utc": "2026-12-28T11:19:31+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 4,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 189,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 176,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "d88f6c41-f970-5c97-8b09-477187ca8dba",
+      "ticker": "JETAIRWAYS",
+      "legal_name": "Jet Airways (India) Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "SUSPENDED",
+      "cik": null,
+      "isin": null,
+      "filings_count": 27,
+      "filings_by_provider": {
+        "bse_india": 14,
+        "nse_india": 13
+      },
+      "earliest_filing_utc": "2025-04-17T11:13:51.127000+00:00",
+      "latest_filing_utc": "2026-04-09T11:45:45+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 14,
+          "records_rejected": 0,
+          "last_source_date": "2026-04-09"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 13,
+          "records_rejected": 0,
+          "last_source_date": "2026-04-09"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "PARTIAL",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "d43eb048-f8b9-565b-bc86-c6cfca8d3fa2",
+      "ticker": "KOTAKBANK",
+      "legal_name": "Kotak Mahindra Bank Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE237A01036",
+      "filings_count": 669,
+      "filings_by_provider": {
+        "bse_india": 348,
+        "nse_india": 321
+      },
+      "earliest_filing_utc": "2025-01-03T12:20:27.723000+00:00",
+      "latest_filing_utc": "2026-12-28T14:23:46.043000+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 3,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 348,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 321,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "7d6f88c3-234d-51d5-a491-0f83d90f6bc3",
+      "ticker": "LT",
+      "legal_name": "Larsen & Toubro Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE018A01030",
+      "filings_count": 720,
+      "filings_by_provider": {
+        "bse_india": 379,
+        "nse_india": 341
+      },
+      "earliest_filing_utc": "2025-01-07T04:55:03.857000+00:00",
+      "latest_filing_utc": "2026-12-28T04:17:46+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 379,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 341,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "fc42e882-0ab9-5a21-9576-0e5a60c94495",
+      "ticker": "M&M",
+      "legal_name": "Mahindra & Mahindra Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE101A01026",
+      "filings_count": 1089,
+      "filings_by_provider": {
+        "bse_india": 551,
+        "nse_india": 538
+      },
+      "earliest_filing_utc": "2024-12-29T13:16:42.943000+00:00",
+      "latest_filing_utc": "2026-12-24T06:50:06+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 551,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 538,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "e21de0a1-44e6-57c1-9f0a-b8a9c141d7f0",
+      "ticker": "MARUTI",
+      "legal_name": "Maruti Suzuki India Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE585B01010",
+      "filings_count": 316,
+      "filings_by_provider": {
+        "nse_india": 316
+      },
+      "earliest_filing_utc": "2025-01-01T08:25:22+00:00",
+      "latest_filing_utc": "2026-12-24T11:48:50+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "FAILED",
+          "failure_reason": "SOURCE_INACCESSIBLE",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 316,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "825ed2de-7f71-5f5c-9fcd-89a1b9662cc1",
+      "ticker": "ONGC",
+      "legal_name": "Oil & Natural Gas Corporation Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE213A01029",
+      "filings_count": 559,
+      "filings_by_provider": {
+        "bse_india": 284,
+        "nse_india": 275
+      },
+      "earliest_filing_utc": "2025-01-01T07:49:43.610000+00:00",
+      "latest_filing_utc": "2026-12-29T14:59:08.347000+00:00",
+      "ohlcv_bars_count": 523,
+      "raw_bars_count": 30,
+      "adjusted_bars_count": 30,
+      "missing_bars_count": 463,
+      "earliest_trade_date": "2026-11-13",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 0,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 284,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "PARTIAL",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 523,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 275,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "fa021bcf-6349-5cab-9ce0-1c605c4ec325",
+      "ticker": "SBIN",
+      "legal_name": "State Bank of India",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE062A01020",
+      "filings_count": 821,
+      "filings_by_provider": {
+        "bse_india": 426,
+        "nse_india": 395
+      },
+      "earliest_filing_utc": "2024-12-30T06:00:03.763000+00:00",
+      "latest_filing_utc": "2026-12-29T15:58:34+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 426,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 395,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "57074ef5-ac1e-5031-b65f-d866d230037a",
+      "ticker": "SUNPHARMA",
+      "legal_name": "Sun Pharmaceutical Industries Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE044A01036",
+      "filings_count": 495,
+      "filings_by_provider": {
+        "bse_india": 257,
+        "nse_india": 238
+      },
+      "earliest_filing_utc": "2024-12-31T12:00:05.247000+00:00",
+      "latest_filing_utc": "2026-12-26T14:58:38+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 4,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 257,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-26"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 238,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-26"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "aa192223-1673-51a6-b1e1-97e4c0e49ece",
+      "ticker": "TATASTEEL",
+      "legal_name": "Tata Steel Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE081A01020",
+      "filings_count": 724,
+      "filings_by_provider": {
+        "bse_india": 372,
+        "nse_india": 352
+      },
+      "earliest_filing_utc": "2024-12-31T16:40:50.230000+00:00",
+      "latest_filing_utc": "2026-12-24T05:49:04+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 372,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 352,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-24"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "53346ea5-f404-5710-a1e8-71c5443af324",
+      "ticker": "TITAN",
+      "legal_name": "Titan Company Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "ACTIVE",
+      "cik": null,
+      "isin": "INE280A01028",
+      "filings_count": 556,
+      "filings_by_provider": {
+        "bse_india": 298,
+        "nse_india": 258
+      },
+      "earliest_filing_utc": "2025-01-02T06:54:51.343000+00:00",
+      "latest_filing_utc": "2026-12-23T13:39:31.897000+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 2,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 298,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-23"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 258,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-23"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "76a334a6-7271-5a66-a96c-89cfb1f33bc5",
+      "ticker": "YESBANK",
+      "legal_name": "Yes Bank Limited",
+      "market": "IN",
+      "exchange": "XNSE",
+      "status": "RECONSTRUCTED",
+      "cik": null,
+      "isin": "INE528G01035",
+      "filings_count": 778,
+      "filings_by_provider": {
+        "bse_india": 406,
+        "nse_india": 372
+      },
+      "earliest_filing_utc": "2025-01-03T03:13:00.620000+00:00",
+      "latest_filing_utc": "2026-12-29T16:49:27.187000+00:00",
+      "ohlcv_bars_count": 989,
+      "raw_bars_count": 494,
+      "adjusted_bars_count": 494,
+      "missing_bars_count": 1,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "bse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 406,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "nse_india",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 372,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 989,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "35307325-d8db-52a3-89ae-2032f31ff79c",
+      "ticker": "CAT",
+      "legal_name": "CATERPILLAR INC",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000018230",
+      "isin": null,
+      "filings_count": 229,
+      "filings_by_provider": {
+        "sec_edgar": 229
+      },
+      "earliest_filing_utc": "2025-01-02T21:52:57+00:00",
+      "latest_filing_utc": "2026-12-28T18:27:15+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 229,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "c287fcfc-232f-5764-b69d-4730ab99fa66",
+      "ticker": "JPM",
+      "legal_name": "JPMORGAN CHASE & CO",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000019617",
+      "isin": null,
+      "filings_count": 307,
+      "filings_by_provider": {
+        "sec_edgar": 307
+      },
+      "earliest_filing_utc": "2025-01-02T21:17:26+00:00",
+      "latest_filing_utc": "2026-12-15T21:15:31+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 307,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-15"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "288eff5f-6d37-5767-abee-d649ad249ca0",
+      "ticker": "LLY",
+      "legal_name": "ELI LILLY & Co",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000059478",
+      "isin": null,
+      "filings_count": 283,
+      "filings_by_provider": {
+        "sec_edgar": 283
+      },
+      "earliest_filing_utc": "2025-01-14T14:05:19+00:00",
+      "latest_filing_utc": "2026-12-22T22:18:43+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 283,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-22"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "79a8ee73-11b5-5c2e-9716-8021571211a3",
+      "ticker": "PEP",
+      "legal_name": "PEPSICO INC",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0000077476",
+      "isin": null,
+      "filings_count": 113,
+      "filings_by_provider": {
+        "sec_edgar": 113
+      },
+      "earliest_filing_utc": "2025-02-03T23:22:47+00:00",
+      "latest_filing_utc": "2026-12-03T21:04:32+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 113,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-03"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "8efb23b9-2552-57c3-89ec-fa3a23fb22b4",
+      "ticker": "PG",
+      "legal_name": "PROCTER & GAMBLE Co",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000080424",
+      "isin": null,
+      "filings_count": 295,
+      "filings_by_provider": {
+        "sec_edgar": 295
+      },
+      "earliest_filing_utc": "2025-01-14T21:17:58+00:00",
+      "latest_filing_utc": "2026-12-21T20:16:31+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 295,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-21"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "fa1651e7-bc49-51d8-813a-6c81060e5a0c",
+      "ticker": "JNJ",
+      "legal_name": "JOHNSON & JOHNSON",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000200406",
+      "isin": null,
+      "filings_count": 163,
+      "filings_by_provider": {
+        "sec_edgar": 163
+      },
+      "earliest_filing_utc": "2025-01-22T11:35:57+00:00",
+      "latest_filing_utc": "2026-12-14T14:16:17+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 163,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-14"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "985c65c6-7e9c-5b1e-a62c-c86371e589db",
+      "ticker": "AAPL",
+      "legal_name": "Apple Inc.",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0000320193",
+      "isin": null,
+      "filings_count": 132,
+      "filings_by_provider": {
+        "sec_edgar": 132
+      },
+      "earliest_filing_utc": "2025-01-03T21:30:56+00:00",
+      "latest_filing_utc": "2026-12-23T23:31:00+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 132,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-23"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "5c88fb77-ea59-5eef-a521-e3334a6d8745",
+      "ticker": "HD",
+      "legal_name": "HOME DEPOT, INC.",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000354950",
+      "isin": null,
+      "filings_count": 181,
+      "filings_by_provider": {
+        "sec_edgar": 181
+      },
+      "earliest_filing_utc": "2025-02-04T21:08:42+00:00",
+      "latest_filing_utc": "2026-11-25T21:18:09+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 181,
+          "records_rejected": 0,
+          "last_source_date": "2026-11-25"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "4c224d5a-ddb5-50f3-b1e4-97109024648f",
+      "ticker": "SIVB",
+      "legal_name": "SVB FINANCIAL GROUP",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "DELISTED",
+      "cik": "0000719739",
+      "isin": null,
+      "filings_count": 0,
+      "filings_by_provider": {},
+      "earliest_filing_utc": null,
+      "latest_filing_utc": null,
+      "ohlcv_bars_count": 0,
+      "raw_bars_count": 0,
+      "adjusted_bars_count": 0,
+      "missing_bars_count": 0,
+      "earliest_trade_date": null,
+      "latest_trade_date": null,
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "PARTIAL",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "PARTIAL",
+          "failure_reason": "HISTORICAL_COVERAGE_UNAVAILABLE",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        }
+      ]
+    },
+    {
+      "entity_id": "ac64c721-44c0-50d0-a331-51cdbc4e0f71",
+      "ticker": "UNH",
+      "legal_name": "UNITEDHEALTH GROUP INC",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000731766",
+      "isin": null,
+      "filings_count": 288,
+      "filings_by_provider": {
+        "sec_edgar": 288
+      },
+      "earliest_filing_utc": "2025-01-06T22:33:32+00:00",
+      "latest_filing_utc": "2026-12-22T21:20:53+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 288,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-22"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "3a6800ac-10e0-51d7-bc7e-6e9b2ae3731b",
+      "ticker": "NEE",
+      "legal_name": "NEXTERA ENERGY INC",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0000753308",
+      "isin": null,
+      "filings_count": 175,
+      "filings_by_provider": {
+        "sec_edgar": 175
+      },
+      "earliest_filing_utc": "2024-12-30T13:20:18+00:00",
+      "latest_filing_utc": "2026-12-16T21:18:21+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 175,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-16"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "35e7813d-95fc-5ac9-9fe7-ce99b72fc03b",
+      "ticker": "MSFT",
+      "legal_name": "MICROSOFT CORP",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0000789019",
+      "isin": null,
+      "filings_count": 287,
+      "filings_by_provider": {
+        "sec_edgar": 287
+      },
+      "earliest_filing_utc": "2025-01-22T22:15:39+00:00",
+      "latest_filing_utc": "2026-12-15T23:03:45+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 287,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-15"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "d652885e-ae11-5698-8c2f-69b5ca0aaeb5",
+      "ticker": "BBBY",
+      "legal_name": "20230930-DK-Butterfly-1, Inc.",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "DELISTED",
+      "cik": "0000886158",
+      "isin": null,
+      "filings_count": 0,
+      "filings_by_provider": {},
+      "earliest_filing_utc": null,
+      "latest_filing_utc": null,
+      "ohlcv_bars_count": 615,
+      "raw_bars_count": 114,
+      "adjusted_bars_count": 114,
+      "missing_bars_count": 387,
+      "earliest_trade_date": "2026-07-17",
+      "latest_trade_date": "2026-12-28",
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "PARTIAL",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "PARTIAL",
+          "failure_reason": null,
+          "records_ingested": 615,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "entity_id": "f5299f84-dc54-59a9-9063-e6187fd52948",
+      "ticker": "AMZN",
+      "legal_name": "AMAZON COM INC",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0001018724",
+      "isin": null,
+      "filings_count": 176,
+      "filings_by_provider": {
+        "sec_edgar": 176
+      },
+      "earliest_filing_utc": "2025-02-06T21:09:12+00:00",
+      "latest_filing_utc": "2026-12-04T22:05:07+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 0,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 176,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-04"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "1cf49aa4-0b9c-5dc1-aab5-be2f3094f3a9",
+      "ticker": "NVDA",
+      "legal_name": "NVIDIA CORP",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0001045810",
+      "isin": null,
+      "filings_count": 232,
+      "filings_by_provider": {
+        "sec_edgar": 232
+      },
+      "earliest_filing_utc": "2025-01-08T23:04:06+00:00",
+      "latest_filing_utc": "2026-12-28T21:47:09+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 232,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-28"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "df020a58-267c-548b-a9eb-701459f52ec1",
+      "ticker": "AMT",
+      "legal_name": "AMERICAN TOWER CORP /MA/",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0001053507",
+      "isin": null,
+      "filings_count": 138,
+      "filings_by_provider": {
+        "sec_edgar": 138
+      },
+      "earliest_filing_utc": "2025-01-07T12:06:00+00:00",
+      "latest_filing_utc": "2026-12-04T13:05:15+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 7,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 138,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-04"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "f1e8a7c1-ec17-5e2e-90ae-d140464369d6",
+      "ticker": "BRK.B",
+      "legal_name": "BERKSHIRE HATHAWAY INC",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0001067983",
+      "isin": null,
+      "filings_count": 86,
+      "filings_by_provider": {
+        "sec_edgar": 86
+      },
+      "earliest_filing_utc": "2024-12-31T01:22:24+00:00",
+      "latest_filing_utc": "2026-12-19T01:54:04+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 0,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 86,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-19"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "e6bdadc6-4c7a-50f2-ad1d-156174e46d69",
+      "ticker": "FRC",
+      "legal_name": "FIRST REPUBLIC BANK",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACQUIRED",
+      "cik": "0001132979",
+      "isin": null,
+      "filings_count": 0,
+      "filings_by_provider": {},
+      "earliest_filing_utc": null,
+      "latest_filing_utc": null,
+      "ohlcv_bars_count": 0,
+      "raw_bars_count": 0,
+      "adjusted_bars_count": 0,
+      "missing_bars_count": 0,
+      "earliest_trade_date": null,
+      "latest_trade_date": null,
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "PARTIAL",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "PARTIAL",
+          "failure_reason": "HISTORICAL_COVERAGE_UNAVAILABLE",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        }
+      ]
+    },
+    {
+      "entity_id": "f8a6a4b5-7655-5955-8042-ea0590b78ebe",
+      "ticker": "META",
+      "legal_name": "Meta Platforms, Inc.",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0001326801",
+      "isin": null,
+      "filings_count": 457,
+      "filings_by_provider": {
+        "sec_edgar": 457
+      },
+      "earliest_filing_utc": "2024-12-30T23:10:39+00:00",
+      "latest_filing_utc": "2026-12-23T23:37:39+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 457,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-23"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "c1f125e9-f8e8-5889-a5f1-f246db3c0e9f",
+      "ticker": "V",
+      "legal_name": "VISA INC.",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0001403161",
+      "isin": null,
+      "filings_count": 148,
+      "filings_by_provider": {
+        "sec_edgar": 148
+      },
+      "earliest_filing_utc": "2025-01-03T21:28:38+00:00",
+      "latest_filing_utc": "2026-12-14T21:07:19+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 148,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-14"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "b171213a-0fee-5281-803c-671f7c71f7df",
+      "ticker": "TWTR",
+      "legal_name": "TWITTER, INC.",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACQUIRED",
+      "cik": "0001418091",
+      "isin": null,
+      "filings_count": 0,
+      "filings_by_provider": {},
+      "earliest_filing_utc": null,
+      "latest_filing_utc": null,
+      "ohlcv_bars_count": 0,
+      "raw_bars_count": 0,
+      "adjusted_bars_count": 0,
+      "missing_bars_count": 0,
+      "earliest_trade_date": null,
+      "latest_trade_date": null,
+      "corporate_actions_count": 1,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "PARTIAL",
+          "failure_reason": "NO_SOURCE_RECORD",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "PARTIAL",
+          "failure_reason": "HISTORICAL_COVERAGE_UNAVAILABLE",
+          "records_ingested": 0,
+          "records_rejected": 0,
+          "last_source_date": null
+        }
+      ]
+    },
+    {
+      "entity_id": "2ce94d70-98c8-57d0-9014-37d16396bf79",
+      "ticker": "GOOGL",
+      "legal_name": "Alphabet Inc.",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0001652044",
+      "isin": null,
+      "filings_count": 390,
+      "filings_by_provider": {
+        "sec_edgar": 390
+      },
+      "earliest_filing_utc": "2025-01-02T19:37:56+00:00",
+      "latest_filing_utc": "2026-12-29T14:24:27+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 390,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "ad8124fd-c7a5-5478-ada5-d7764abe434b",
+      "ticker": "LIN",
+      "legal_name": "LINDE PLC",
+      "market": "US",
+      "exchange": "XNAS",
+      "status": "ACTIVE",
+      "cik": "0001707925",
+      "isin": null,
+      "filings_count": 108,
+      "filings_by_provider": {
+        "sec_edgar": 108
+      },
+      "earliest_filing_utc": "2025-01-21T20:26:40+00:00",
+      "latest_filing_utc": "2026-12-04T20:10:12+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 108,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-04"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "entity_id": "931295aa-bd69-5533-a11f-06353d5d81b0",
+      "ticker": "XOM",
+      "legal_name": "ExxonMobil Holdings Corp",
+      "market": "US",
+      "exchange": "XNYS",
+      "status": "ACTIVE",
+      "cik": "0002115436",
+      "isin": null,
+      "filings_count": 25,
+      "filings_by_provider": {
+        "sec_edgar": 25
+      },
+      "earliest_filing_utc": "2026-07-07T20:19:57+00:00",
+      "latest_filing_utc": "2026-12-17T19:17:00+00:00",
+      "ohlcv_bars_count": 1002,
+      "raw_bars_count": 501,
+      "adjusted_bars_count": 501,
+      "missing_bars_count": 0,
+      "earliest_trade_date": "2024-12-30",
+      "latest_trade_date": "2026-12-29",
+      "corporate_actions_count": 8,
+      "checkpoints": [
+        {
+          "source_provider": "sec_edgar",
+          "data_domain": "FILINGS",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 25,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-17"
+        },
+        {
+          "source_provider": "yfinance",
+          "data_domain": "PRICES",
+          "status": "OK",
+          "failure_reason": null,
+          "records_ingested": 1002,
+          "records_rejected": 0,
+          "last_source_date": "2026-12-29"
+        }
+      ]
+    }
+  ]
+}

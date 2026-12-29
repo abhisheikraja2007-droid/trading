@@ -20,6 +20,7 @@ from pit_research.db.models import (
 )
 from pit_research.db.temporal import ensure_utc
 from pit_research.ingestion.base import RawPayloadStore, TokenBucketRateLimiter
+from pit_research.ingestion.retry import RetryConfig, execute_with_retry, request_with_retry
 
 UNIVERSE_NAMESPACE = UUID("8b7d4c4a-9e3c-4f2d-8f5b-6b7c8d9e0f10")
 DEFAULT_UNIVERSE_NAME = "CROSS_MARKET_LIVE_V1"
@@ -184,9 +185,7 @@ def fetch_sec_ticker_to_cik_map(
     store: RawPayloadStore,
     limiter: TokenBucketRateLimiter,
 ) -> dict[str, str]:
-    limiter.acquire()
-    resp = client.get(SEC_TICKERS_URL)
-    resp.raise_for_status()
+    resp, _ = request_with_retry(client, "GET", SEC_TICKERS_URL, rate_limiter=limiter)
     payload = resp.json()
     store.save_json("sec_edgar", "company_tickers", payload)
     mapping: dict[str, str] = {}
@@ -227,9 +226,12 @@ def seed_live_universe(
             if not resolved_cik:
                 raise LookupError(f"Could not resolve SEC CIK for {target.ticker} from live company_tickers.json.")
             cik10 = resolved_cik.zfill(10)
-            limiter.acquire()
-            resp = client.get(SEC_SUBMISSIONS_URL.format(cik10=cik10))
-            resp.raise_for_status()
+            resp, _ = request_with_retry(
+                client,
+                "GET",
+                SEC_SUBMISSIONS_URL.format(cik10=cik10),
+                rate_limiter=limiter,
+            )
             sub = resp.json()
             raw_ref, _ = store.save_json("sec_edgar", f"entity_submissions_{cik10}", sub)
 
@@ -384,10 +386,13 @@ def seed_live_universe(
                         }
                     )
 
+    yf_retry = RetryConfig(max_attempts=4, base_delay_seconds=1.0, max_delay_seconds=16.0)
     for in_target in INDIA_WATCHLIST:
-        yf_ticker = yf.Ticker(in_target.yahoo_symbol)
-        info = yf_ticker.info or {}
-        hist_max = yf_ticker.history(period="max", auto_adjust=False)
+        def _fetch_yf(sym: str = in_target.yahoo_symbol) -> tuple[dict[str, Any], pd.DataFrame]:
+            t = yf.Ticker(sym)
+            return (t.info or {}), t.history(period="max", auto_adjust=False)
+
+        (info, hist_max), _ = execute_with_retry(_fetch_yf, config=yf_retry)
         raw_ref, _ = store.save_json("yfinance", f"entity_info_{in_target.yahoo_symbol}", info)
         legal_name = str(info.get("longName") or info.get("shortName") or in_target.yahoo_symbol).strip()
         sector = str(info.get("sector") or ("Index" if in_target.entity_type == "INDEX" else "Unknown")).strip()

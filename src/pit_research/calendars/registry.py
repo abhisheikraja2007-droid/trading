@@ -107,6 +107,11 @@ def _utc_to_local_wall(dt_utc: datetime, tz_name: str) -> datetime:
 
 
 class ExchangeCalendarService:
+    def get_calendar_bounds(self, exchange: str) -> tuple[date, date]:
+        canon = normalize_exchange(exchange)
+        cal = _get_xcal(EXCHANGE_TO_XCAL[canon])
+        return cal.first_session.date(), cal.last_session.date()
+
     def build_sessions(
         self,
         exchange: str,

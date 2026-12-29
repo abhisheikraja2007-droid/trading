@@ -12,6 +12,7 @@ import yfinance as yf
 from pit_research.config import get_settings
 from pit_research.db.temporal import ensure_utc
 from pit_research.ingestion.base import RawPayloadStore, TokenBucketRateLimiter
+from pit_research.ingestion.retry import RetryConfig, execute_with_retry, request_with_retry
 from pit_research.universe.definitions import (
     GICS_TO_SPDR_ETF,
     NIFTY50_PRIORITY_SYMBOLS,
@@ -266,14 +267,12 @@ def discover_sandbox_universe_48(
         headers={"User-Agent": ua, "Accept": "*/*"},
         follow_redirects=True,
     ) as client:
-        # 1. Fetch official NSE Nifty 50 list & EQUITY_L master
-        n50_resp = client.get(NIFTY50_CSV_URL)
-        n50_resp.raise_for_status()
+        retry_cfg = RetryConfig(max_attempts=4, base_delay_seconds=1.0, max_delay_seconds=16.0)
+        n50_resp, _ = request_with_retry(client, "GET", NIFTY50_CSV_URL, retry_config=retry_cfg)
         n50_ref, _ = store.save_bytes("nse_archives", "ind_nifty50list", n50_resp.content, ext="csv")
         n50_rows = {r["Symbol"].strip(): r for r in csv.DictReader(io.StringIO(n50_resp.text))}
 
-        eq_resp = client.get(NSE_EQUITY_L_URL)
-        eq_resp.raise_for_status()
+        eq_resp, _ = request_with_retry(client, "GET", NSE_EQUITY_L_URL, retry_config=retry_cfg)
         eq_ref, _ = store.save_bytes("nse_archives", "EQUITY_L", eq_resp.content, ext="csv")
         eq_rows = {
             r["SYMBOL"].strip(): {k.strip(): v.strip() for k, v in r.items()}
@@ -393,16 +392,14 @@ def discover_sandbox_universe_48(
                 )
             )
 
-        # 2. Fetch live S&P 500 table + SEC company_tickers + SEC submissions
-        sp_resp = client.get(SP500_WIKI_URL)
-        sp_resp.raise_for_status()
+        sp_resp, _ = request_with_retry(client, "GET", SP500_WIKI_URL, retry_config=retry_cfg)
         sp_ref, _ = store.save_bytes("wikipedia", "sp500_constituents", sp_resp.content, ext="html")
         sp_df = pd.read_html(io.StringIO(sp_resp.text))[0]
         sp_by_sym = {str(row["Symbol"]).strip(): row for _, row in sp_df.iterrows()}
 
-        limiter.acquire()
-        sec_tickers_resp = client.get(SEC_TICKERS_URL)
-        sec_tickers_resp.raise_for_status()
+        sec_tickers_resp, _ = request_with_retry(
+            client, "GET", SEC_TICKERS_URL, retry_config=retry_cfg, rate_limiter=limiter
+        )
         sec_tickers_json = sec_tickers_resp.json()
         store.save_json("sec_edgar", "company_tickers", sec_tickers_json)
         sec_cik_map = {
@@ -419,9 +416,13 @@ def discover_sandbox_universe_48(
             cik10 = sec_cik_map.get(sec_sym) or wiki_cik
             assert cik10 is not None
 
-            limiter.acquire()
-            sub_resp = client.get(SEC_SUBMISSIONS_URL.format(cik10=cik10))
-            sub_resp.raise_for_status()
+            sub_resp, _ = request_with_retry(
+                client,
+                "GET",
+                SEC_SUBMISSIONS_URL.format(cik10=cik10),
+                retry_config=retry_cfg,
+                rate_limiter=limiter,
+            )
             sub = sub_resp.json()
             sub_ref, _ = store.save_json("sec_edgar", f"submissions_{cik10}", sub)
 
@@ -537,9 +538,7 @@ def discover_sandbox_universe_48(
                 )
             )
 
-        # 3. Fetch live distressed / delisted cohort (8 entities)
-        fdic_resp = client.get(FDIC_FAILURES_URL)
-        fdic_resp.raise_for_status()
+        fdic_resp, _ = request_with_retry(client, "GET", FDIC_FAILURES_URL, retry_config=retry_cfg)
         fdic_json = fdic_resp.json()
         fdic_ref, _ = store.save_json("fdic", "bank_failures", fdic_json)
         fdic_records = [item.get("data", {}) for item in fdic_json.get("data", [])]
@@ -548,9 +547,13 @@ def discover_sandbox_universe_48(
             if d_spec.market == "US":
                 assert d_spec.cik is not None
                 cik10 = d_spec.cik.zfill(10)
-                limiter.acquire()
-                sub_resp = client.get(SEC_SUBMISSIONS_URL.format(cik10=cik10))
-                sub_resp.raise_for_status()
+                sub_resp, _ = request_with_retry(
+                    client,
+                    "GET",
+                    SEC_SUBMISSIONS_URL.format(cik10=cik10),
+                    retry_config=retry_cfg,
+                    rate_limiter=limiter,
+                )
                 sub = sub_resp.json()
                 sub_ref, _ = store.save_json("sec_edgar", f"distressed_{cik10}", sub)
 
@@ -739,10 +742,10 @@ def discover_sandbox_universe_48(
                     )
                 )
             else:
-                # Indian distressed/reconstructed entity
                 assert d_spec.wiki_title is not None
-                wiki_resp = client.get(WIKI_SUMMARY_URL.format(title=d_spec.wiki_title))
-                wiki_resp.raise_for_status()
+                wiki_resp, _ = request_with_retry(
+                    client, "GET", WIKI_SUMMARY_URL.format(title=d_spec.wiki_title), retry_config=retry_cfg
+                )
                 wiki_json = wiki_resp.json()
                 wiki_ref, _ = store.save_json("wikipedia", f"summary_{d_spec.ticker}", wiki_json)
 
@@ -750,7 +753,12 @@ def discover_sandbox_universe_48(
                 yf_info: dict[str, Any] = {}
                 if d_spec.yahoo_symbol:
                     try:
-                        yf_info = yf.Ticker(d_spec.yahoo_symbol).info or {}
+                        yf_sym = d_spec.yahoo_symbol
+
+                        def _fetch_yf_info(sym: str = yf_sym) -> dict[str, Any]:
+                            return dict(yf.Ticker(sym).info or {})
+
+                        yf_info, _ = execute_with_retry(_fetch_yf_info, config=retry_cfg)
                     except Exception:
                         yf_info = {}
                 raw_ref = wiki_ref

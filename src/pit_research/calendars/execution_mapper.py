@@ -113,32 +113,47 @@ def map_to_next_exec_session(
             .all()
         )
         if rows:
-            sessions = [
-                CalendarSessionRecord(
-                    session_id=r.session_id,
-                    exchange=r.exchange,
-                    session_date=r.session_date,
-                    timezone=r.timezone,
-                    session_type=r.session_type,
-                    market_open_local=r.market_open_local,
-                    market_close_local=r.market_close_local,
-                    pre_market_open_utc=r.pre_market_open_utc,
-                    session_open_utc=r.session_open_utc,
-                    session_close_utc=r.session_close_utc,
-                    post_market_close_utc=r.post_market_close_utc,
-                    is_trading_day=r.is_trading_day,
-                    is_half_day=r.is_half_day,
-                    calendar_source=r.calendar_source,
-                    calendar_version=r.calendar_version,
-                    last_verified_at=r.last_verified_at,
-                    notes=r.notes,
-                )
-                for r in rows
-            ]
-            return map_from_sessions(canon, pub_utc, sessions, strict_after_open=strict_after_open)
+            min_row_date = min(r.session_date for r in rows)
+            max_row_date = max(r.session_date for r in rows)
+            if min_row_date <= anchor_date <= max_row_date:
+                sessions = [
+                    CalendarSessionRecord(
+                        session_id=r.session_id,
+                        exchange=r.exchange,
+                        session_date=r.session_date,
+                        timezone=r.timezone,
+                        session_type=r.session_type,
+                        market_open_local=r.market_open_local,
+                        market_close_local=r.market_close_local,
+                        pre_market_open_utc=r.pre_market_open_utc,
+                        session_open_utc=r.session_open_utc,
+                        session_close_utc=r.session_close_utc,
+                        post_market_close_utc=r.post_market_close_utc,
+                        is_trading_day=r.is_trading_day,
+                        is_half_day=r.is_half_day,
+                        calendar_source=r.calendar_source,
+                        calendar_version=r.calendar_version,
+                        last_verified_at=r.last_verified_at,
+                        notes=r.notes,
+                    )
+                    for r in rows
+                ]
+                try:
+                    return map_from_sessions(canon, pub_utc, sessions, strict_after_open=strict_after_open)
+                except LookupError:
+                    if max_row_date >= end_date:
+                        raise
 
     cal_service = ExchangeCalendarService()
-    sessions = cal_service.build_sessions(canon, start_date, end_date, calendar_version=calendar_version)
+    first_cal_date, last_cal_date = cal_service.get_calendar_bounds(canon)
+    if anchor_date < first_cal_date or anchor_date > last_cal_date:
+        raise LookupError(
+            f"Anchor date {anchor_date} outside {canon} calendar bounds "
+            f"[{first_cal_date}, {last_cal_date}]."
+        )
+    clamped_start = max(start_date, first_cal_date)
+    clamped_end = min(end_date, last_cal_date)
+    sessions = cal_service.build_sessions(canon, clamped_start, clamped_end, calendar_version=calendar_version)
     return map_from_sessions(canon, pub_utc, sessions, strict_after_open=strict_after_open)
 
 
