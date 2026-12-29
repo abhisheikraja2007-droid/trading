@@ -1,4 +1,5 @@
 from pit_research.event_study.calculator import EventStudyCalculator
+from pit_research.event_study.horizon_service import HorizonEventStudyService
 from pit_research.event_study.models import (
     DailyAggregate,
     EventInput,
@@ -7,13 +8,46 @@ from pit_research.event_study.models import (
     ObservationResult,
     PricePoint,
 )
+from pit_research.event_study.pillar5 import (
+    BROAD_BENCHMARKS,
+    CALCULATION_VERSION,
+    IN_SECTOR_BENCHMARKS,
+    RETURN_CONVENTION,
+    STANDARD_HORIZONS,
+    US_SECTOR_BENCHMARKS,
+    BenchmarkSpec,
+    CorporateActionWindowEvent,
+    HorizonEventStudyEngine,
+    HorizonResultStatus,
+    HorizonStudyInput,
+    HorizonStudyOutput,
+    MetadataStateInterval,
+    PriceBar,
+    resolve_pit_benchmarks,
+)
 
 __all__ = [
+    "BROAD_BENCHMARKS",
+    "CALCULATION_VERSION",
+    "IN_SECTOR_BENCHMARKS",
+    "RETURN_CONVENTION",
+    "STANDARD_HORIZONS",
+    "US_SECTOR_BENCHMARKS",
+    "BenchmarkSpec",
+    "CorporateActionWindowEvent",
     "DailyAggregate",
     "EventInput",
     "EventStudyCalculator",
     "EventStudyConfig",
     "EventStudyResult",
+    "HorizonEventStudyEngine",
+    "HorizonEventStudyService",
+    "HorizonResultStatus",
+    "HorizonStudyInput",
+    "HorizonStudyOutput",
+    "MetadataStateInterval",
     "ObservationResult",
+    "PriceBar",
     "PricePoint",
+    "resolve_pit_benchmarks",
 ]

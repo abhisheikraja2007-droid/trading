@@ -27,3 +27,7 @@ def test_dashboard_and_live_mariadb_endpoints() -> None:
     resp_studies = client.get("/api/event-studies")
     assert resp_studies.status_code == 200
     assert isinstance(resp_studies.json(), list)
+
+    resp_horizon = client.get("/api/event-studies/horizon-results?horizon_days=30&limit=10")
+    assert resp_horizon.status_code == 200
+    assert isinstance(resp_horizon.json(), list)

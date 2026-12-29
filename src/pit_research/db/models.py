@@ -369,6 +369,7 @@ class Filing(Base):
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
     ingestion_status: Mapped[str] = mapped_column(String(32), nullable=False, default="VERIFIED")
+    document_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     __table_args__ = (
         CheckConstraint("market IN ('US', 'IN')", name="ck_filings_market"),
@@ -499,4 +500,147 @@ class EventStudyObservation(Base):
     __table_args__ = (
         UniqueConstraint("run_id", "filing_id", "rel_day", name="uq_es_obs_run_filing_day"),
         Index("ix_es_obs_run_day", "run_id", "rel_day"),
+    )
+
+
+class IngestionRun(Base):
+    __tablename__ = "ingestion_runs"
+
+    run_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    pipeline_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    market: Mapped[str] = mapped_column(String(16), nullable=False)
+    universe_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="RUNNING")
+    started_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+    finished_at_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    lookback_days: Mapped[int] = mapped_column(Integer, nullable=False, default=730)
+    entities_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    entities_succeeded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    entities_partial: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    entities_blocked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    entities_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    filings_ingested: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    ohlcv_bars_ingested: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    corporate_actions_ingested: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    missing_bars_flagged: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("market IN ('US', 'IN', 'ALL')", name="ck_ing_runs_market"),
+        CheckConstraint(
+            "status IN ('RUNNING', 'OK', 'PARTIAL', 'BLOCKED', 'FAILED')",
+            name="ck_ing_runs_status",
+        ),
+        Index("ix_ing_runs_market_started", "market", "started_at_utc"),
+        Index("ix_ing_runs_status", "status"),
+    )
+
+
+class IngestionCheckpoint(Base):
+    __tablename__ = "ingestion_checkpoints"
+
+    checkpoint_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    run_id: Mapped[UUID | None] = mapped_column(
+        UuidChar(), ForeignKey("ingestion_runs.run_id", ondelete="SET NULL"), nullable=True
+    )
+    entity_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
+    )
+    market: Mapped[str] = mapped_column(String(8), nullable=False)
+    exchange: Mapped[str] = mapped_column(String(16), nullable=False)
+    source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    data_domain: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    failure_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_cursor: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    last_source_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    records_ingested: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    records_rejected: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_attempt_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+    last_success_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+
+    __table_args__ = (
+        CheckConstraint("market IN ('US', 'IN')", name="ck_ing_ckpt_market"),
+        CheckConstraint(
+            "data_domain IN ('FILINGS', 'PRICES', 'CORPORATE_ACTIONS')",
+            name="ck_ing_ckpt_domain",
+        ),
+        CheckConstraint(
+            "status IN ('OK', 'PARTIAL', 'BLOCKED', 'FAILED')",
+            name="ck_ing_ckpt_status",
+        ),
+        CheckConstraint(
+            "failure_reason IS NULL OR failure_reason IN "
+            "('NO_SOURCE_RECORD', 'SOURCE_INACCESSIBLE', 'UNSUPPORTED_IDENTIFIER', "
+            "'HISTORICAL_COVERAGE_UNAVAILABLE', 'PARSING_FAILURE')",
+            name="ck_ing_ckpt_failure_reason",
+        ),
+        UniqueConstraint(
+            "entity_id",
+            "exchange",
+            "source_provider",
+            "data_domain",
+            name="uq_ing_ckpt_entity_provider_domain",
+        ),
+        Index("ix_ing_ckpt_status_domain", "status", "data_domain"),
+        Index("ix_ing_ckpt_run", "run_id"),
+    )
+
+
+class EventStudyResultRecord(Base):
+    __tablename__ = "event_study_results"
+
+    result_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    event_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("filings.filing_id", ondelete="CASCADE"), nullable=False
+    )
+    entity_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
+    )
+    exchange: Mapped[str] = mapped_column(String(16), nullable=False)
+    event_anchor_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    benchmark_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    sector_benchmark_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    market_adjusted_ar: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
+    sector_adjusted_ar: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
+    market_car: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
+    sector_car: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
+    market_bhar: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
+    sector_bhar: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
+    delisted_in_window: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    suspended_in_window: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    missing_price_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    missing_benchmark_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    corporate_action_in_window: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    result_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    data_quality_flags: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    calculation_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    calculated_at: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+
+    __table_args__ = (
+        CheckConstraint("horizon_days >= 0", name="ck_es_results_horizon"),
+        CheckConstraint(
+            "result_status IN ('COMPLETE', 'INCOMPLETE', 'DELISTED_PARTIAL', "
+            "'SUSPENDED_PARTIAL', 'NO_BENCHMARK_DATA', 'LOOKAHEAD_REJECTED', 'INVALID_PRICE')",
+            name="ck_es_results_status",
+        ),
+        UniqueConstraint(
+            "event_id",
+            "horizon_days",
+            "benchmark_id",
+            "calculation_version",
+            name="uq_es_results_idempotent",
+        ),
+        Index("ix_es_results_entity_anchor", "entity_id", "event_anchor_utc"),
+        Index("ix_es_results_status_horizon", "result_status", "horizon_days"),
     )

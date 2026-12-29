@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import CursorResult, and_, or_, select
+from sqlalchemy import CursorResult, and_, or_, select, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,10 @@ from pit_research.db.models import (
     Entity,
     EntityMetadataHistory,
     EodPrice,
+    EventStudyResultRecord,
     Filing,
+    IngestionCheckpoint,
+    IngestionRun,
     SecurityIdentifier,
     UniverseMembership,
 )
@@ -146,7 +149,17 @@ def upsert_ohlcv_batch(session: Session, rows: Sequence[dict[str, Any]]) -> int:
 
 
 def upsert_filing(session: Session, row: dict[str, Any]) -> UUID:
-    payload = {"filing_id": row.get("filing_id") or uuid4(), **row}
+    payload = {
+        "filing_id": row.get("filing_id") or uuid4(),
+        "document_metadata": row.get("document_metadata"),
+        **row,
+    }
+    raw_filing_type = str(payload.get("filing_type") or "")
+    if len(raw_filing_type) > 64:
+        doc_meta = dict(payload.get("document_metadata") or {})
+        doc_meta.setdefault("raw_filing_type", raw_filing_type)
+        payload["document_metadata"] = doc_meta
+        payload["filing_type"] = raw_filing_type[:64]
     base_stmt = mysql_insert(Filing).values(**payload)
     stmt = base_stmt.on_duplicate_key_update(
         accession_number=base_stmt.inserted.accession_number,
@@ -165,6 +178,7 @@ def upsert_filing(session: Session, row: dict[str, Any]) -> UUID:
         payload_sha256=base_stmt.inserted.payload_sha256,
         processing_version=base_stmt.inserted.processing_version,
         ingestion_status=base_stmt.inserted.ingestion_status,
+        document_metadata=base_stmt.inserted.document_metadata,
     )
     session.execute(stmt)
     return session.execute(
@@ -264,4 +278,143 @@ def get_ohlcv_series(
         )
         .order_by(EodPrice.trade_date.asc())
     )
+    return list(session.execute(stmt).scalars().all())
+
+
+def create_ingestion_run(session: Session, row: dict[str, Any]) -> UUID:
+    run_id = row.get("run_id") or uuid4()
+    payload = {
+        "metrics_json": {},
+        **row,
+        "run_id": run_id,
+    }
+    session.execute(mysql_insert(IngestionRun).values(**payload))
+    return cast(UUID, run_id)
+
+
+def finalize_ingestion_run(session: Session, run_id: UUID, updates: dict[str, Any]) -> None:
+    stmt = update(IngestionRun).where(IngestionRun.run_id == run_id).values(**updates)
+    session.execute(stmt)
+
+
+def get_latest_ingestion_run(session: Session, pipeline_name: str | None = None) -> IngestionRun | None:
+    stmt = select(IngestionRun).order_by(IngestionRun.started_at_utc.desc())
+    if pipeline_name is not None:
+        stmt = stmt.where(IngestionRun.pipeline_name == pipeline_name)
+    return session.execute(stmt).scalars().first()
+
+
+def upsert_ingestion_checkpoint(session: Session, row: dict[str, Any]) -> UUID:
+    payload = {
+        "checkpoint_id": row.get("checkpoint_id") or uuid4(),
+        "details_json": {},
+        **row,
+    }
+    base_stmt = mysql_insert(IngestionCheckpoint).values(**payload)
+    stmt = base_stmt.on_duplicate_key_update(
+        run_id=base_stmt.inserted.run_id,
+        market=base_stmt.inserted.market,
+        status=base_stmt.inserted.status,
+        failure_reason=base_stmt.inserted.failure_reason,
+        last_cursor=base_stmt.inserted.last_cursor,
+        last_source_date=base_stmt.inserted.last_source_date,
+        records_ingested=base_stmt.inserted.records_ingested,
+        records_rejected=base_stmt.inserted.records_rejected,
+        last_attempt_utc=base_stmt.inserted.last_attempt_utc,
+        last_success_utc=base_stmt.inserted.last_success_utc,
+        details_json=base_stmt.inserted.details_json,
+    )
+    session.execute(stmt)
+    return session.execute(
+        select(IngestionCheckpoint.checkpoint_id).where(
+            and_(
+                IngestionCheckpoint.entity_id == payload["entity_id"],
+                IngestionCheckpoint.exchange == payload["exchange"],
+                IngestionCheckpoint.source_provider == payload["source_provider"],
+                IngestionCheckpoint.data_domain == payload["data_domain"],
+            )
+        )
+    ).scalar_one()
+
+
+def get_ingestion_checkpoint(
+    session: Session,
+    entity_id: UUID,
+    exchange: str,
+    source_provider: str,
+    data_domain: str,
+) -> IngestionCheckpoint | None:
+    stmt = select(IngestionCheckpoint).where(
+        and_(
+            IngestionCheckpoint.entity_id == entity_id,
+            IngestionCheckpoint.exchange == exchange,
+            IngestionCheckpoint.source_provider == source_provider,
+            IngestionCheckpoint.data_domain == data_domain,
+        )
+    )
+    return session.execute(stmt).scalar_one_or_none()
+
+
+def list_ingestion_checkpoints(
+    session: Session,
+    run_id: UUID | None = None,
+    status: str | None = None,
+) -> list[IngestionCheckpoint]:
+    stmt = select(IngestionCheckpoint)
+    if run_id is not None:
+        stmt = stmt.where(IngestionCheckpoint.run_id == run_id)
+    if status is not None:
+        stmt = stmt.where(IngestionCheckpoint.status == status)
+    return list(session.execute(stmt).scalars().all())
+
+
+def upsert_event_study_results(session: Session, rows: Sequence[dict[str, Any]]) -> int:
+    if not rows:
+        return 0
+    total = 0
+    for offset in range(0, len(rows), 500):
+        chunk = [
+            {
+                "result_id": r.get("result_id") or uuid4(),
+                "data_quality_flags": r.get("data_quality_flags", {}),
+                **r,
+            }
+            for r in rows[offset : offset + 500]
+        ]
+        base_stmt = mysql_insert(EventStudyResultRecord).values(chunk)
+        stmt = base_stmt.on_duplicate_key_update(
+            exchange=base_stmt.inserted.exchange,
+            event_anchor_utc=base_stmt.inserted.event_anchor_utc,
+            sector_benchmark_id=base_stmt.inserted.sector_benchmark_id,
+            market_adjusted_ar=base_stmt.inserted.market_adjusted_ar,
+            sector_adjusted_ar=base_stmt.inserted.sector_adjusted_ar,
+            market_car=base_stmt.inserted.market_car,
+            sector_car=base_stmt.inserted.sector_car,
+            market_bhar=base_stmt.inserted.market_bhar,
+            sector_bhar=base_stmt.inserted.sector_bhar,
+            delisted_in_window=base_stmt.inserted.delisted_in_window,
+            suspended_in_window=base_stmt.inserted.suspended_in_window,
+            missing_price_data=base_stmt.inserted.missing_price_data,
+            missing_benchmark_data=base_stmt.inserted.missing_benchmark_data,
+            corporate_action_in_window=base_stmt.inserted.corporate_action_in_window,
+            result_status=base_stmt.inserted.result_status,
+            data_quality_flags=base_stmt.inserted.data_quality_flags,
+            calculated_at=base_stmt.inserted.calculated_at,
+        )
+        result = cast(CursorResult[Any], session.execute(stmt))
+        total += int(result.rowcount or 0)
+    return total
+
+
+def list_event_study_results(
+    session: Session,
+    entity_id: UUID | None = None,
+    horizon_days: int | None = None,
+    limit: int = 200,
+) -> list[EventStudyResultRecord]:
+    stmt = select(EventStudyResultRecord).order_by(EventStudyResultRecord.event_anchor_utc.desc()).limit(limit)
+    if entity_id is not None:
+        stmt = stmt.where(EventStudyResultRecord.entity_id == entity_id)
+    if horizon_days is not None:
+        stmt = stmt.where(EventStudyResultRecord.horizon_days == horizon_days)
     return list(session.execute(stmt).scalars().all())

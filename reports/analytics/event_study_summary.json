@@ -1,0 +1,71 @@
+{
+  "generated_at_utc": "2026-12-29T21:42:26.917229+00:00",
+  "calculation_version": "pillar5_v1.0.0",
+  "return_convention": "T0_OPEN_TO_CLOSE_TK_CLOSE_TO_CLOSE_SIMPLE",
+  "total_result_rows": 3200,
+  "distinct_events": 800,
+  "distinct_entities": 41,
+  "status_breakdown": {
+    "COMPLETE": 3056,
+    "INCOMPLETE": 108,
+    "NO_BENCHMARK_DATA": 36
+  },
+  "horizons": {
+    "0": {
+      "total_events": 800,
+      "complete_market_events": 764,
+      "complete_sector_events": 733,
+      "mean_market_car": -0.00033268300180990884,
+      "mean_market_bhar": -0.00033268300180990874,
+      "mean_sector_car": 0.00012496398709425208,
+      "mean_sector_bhar": 0.00012496398709425214,
+      "delisted_in_window_count": 0,
+      "suspended_in_window_count": 0,
+      "missing_price_count": 18,
+      "missing_benchmark_count": 18,
+      "corporate_action_count": 0
+    },
+    "1": {
+      "total_events": 800,
+      "complete_market_events": 764,
+      "complete_sector_events": 733,
+      "mean_market_car": 0.00045628459535016614,
+      "mean_market_bhar": 0.00039809593495395806,
+      "mean_sector_car": -0.00015482450126599686,
+      "mean_sector_bhar": -0.0002213005775049973,
+      "delisted_in_window_count": 0,
+      "suspended_in_window_count": 0,
+      "missing_price_count": 18,
+      "missing_benchmark_count": 18,
+      "corporate_action_count": 1
+    },
+    "5": {
+      "total_events": 800,
+      "complete_market_events": 764,
+      "complete_sector_events": 733,
+      "mean_market_car": 0.005471648287915649,
+      "mean_market_bhar": 0.005826956801963864,
+      "mean_sector_car": -6.857993318915867e-05,
+      "mean_sector_bhar": -4.792511628898483e-05,
+      "delisted_in_window_count": 0,
+      "suspended_in_window_count": 0,
+      "missing_price_count": 18,
+      "missing_benchmark_count": 18,
+      "corporate_action_count": 43
+    },
+    "30": {
+      "total_events": 800,
+      "complete_market_events": 764,
+      "complete_sector_events": 733,
+      "mean_market_car": 0.007344405791014237,
+      "mean_market_bhar": 0.008094653363064782,
+      "mean_sector_car": 0.003353850674689169,
+      "mean_sector_bhar": 0.004626361588467815,
+      "delisted_in_window_count": 0,
+      "suspended_in_window_count": 0,
+      "missing_price_count": 18,
+      "missing_benchmark_count": 18,
+      "corporate_action_count": 176
+    }
+  }
+}

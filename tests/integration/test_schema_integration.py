@@ -78,6 +78,7 @@ def test_migrations_run_on_clean_test_database() -> None:
             tables = set(sa_inspect(conn).get_table_names())
             conn.execute(text("SET FOREIGN_KEY_CHECKS = 0"))
             for tbl in (
+                "event_study_results",
                 "event_study_observations",
                 "event_study_runs",
                 "execution_mapping_audit",

@@ -12,6 +12,7 @@ from pit_research.db.engine import get_engine, session_scope
 from pit_research.db.models import (
     DataQualityAudit,
     EntityMetadataHistory,
+    EventStudyResultRecord,
     EventStudyRun,
     Filing,
     SecurityIdentifier,
@@ -186,6 +187,45 @@ def create_app() -> FastAPI:
                     "return_type": r.return_type,
                     "created_at_utc": r.created_at_utc.isoformat(),
                     "status": r.status,
+                }
+                for r in rows
+            ]
+
+    @application.get("/api/event-studies/horizon-results")
+    def list_horizon_results(
+        horizon_days: int | None = Query(default=None),
+        limit: int = Query(default=100, ge=1, le=500),
+    ) -> list[dict[str, Any]]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            stmt = (
+                select(EventStudyResultRecord)
+                .order_by(desc(EventStudyResultRecord.event_anchor_utc))
+                .limit(limit)
+            )
+            if horizon_days is not None:
+                stmt = stmt.where(EventStudyResultRecord.horizon_days == horizon_days)
+            rows = session.execute(stmt).scalars().all()
+            return [
+                {
+                    "result_id": str(r.result_id),
+                    "event_id": str(r.event_id),
+                    "entity_id": str(r.entity_id),
+                    "exchange": r.exchange,
+                    "event_anchor_utc": r.event_anchor_utc.isoformat(),
+                    "benchmark_id": r.benchmark_id,
+                    "sector_benchmark_id": r.sector_benchmark_id,
+                    "horizon_days": r.horizon_days,
+                    "market_adjusted_ar": float(r.market_adjusted_ar) if r.market_adjusted_ar is not None else None,
+                    "sector_adjusted_ar": float(r.sector_adjusted_ar) if r.sector_adjusted_ar is not None else None,
+                    "market_car": float(r.market_car) if r.market_car is not None else None,
+                    "sector_car": float(r.sector_car) if r.sector_car is not None else None,
+                    "market_bhar": float(r.market_bhar) if r.market_bhar is not None else None,
+                    "sector_bhar": float(r.sector_bhar) if r.sector_bhar is not None else None,
+                    "delisted_in_window": r.delisted_in_window,
+                    "result_status": r.result_status,
+                    "calculation_version": r.calculation_version,
                 }
                 for r in rows
             ]
