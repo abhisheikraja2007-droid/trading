@@ -42,6 +42,7 @@ from pit_research.ingestion import (
     WorkerStatus,
     YahooFinancePriceProvider,
     generate_ingestion_reports,
+    run_daily_ingestion_workflow,
 )
 from pit_research.universe import (
     DEFAULT_UNIVERSE_NAME,
@@ -850,6 +851,28 @@ def verify_dq() -> None:
     with session_scope() as session:
         report = DataQualityVerifier().run_db_verification(session, persist=True)
     typer.echo(f"DQ run {report.run_id}: passed={report.passed}, failed={report.failed}, blocked={report.blocked}")
+
+
+@app.command("ingest-daily")
+def ingest_daily(
+    universe_name: str = SANDBOX_48_UNIVERSE_NAME,
+    overlap_days: int = 3,
+    default_lookback_days: int = 7,
+    include_prices: bool = True,
+    report_dir: str = "reports/ingestion/daily",
+) -> None:
+    with session_scope() as session:
+        summary = run_daily_ingestion_workflow(
+            session=session,
+            universe_name=universe_name,
+            overlap_days=overlap_days,
+            default_lookback_days=default_lookback_days,
+            include_prices=include_prices,
+            report_dir=Path(report_dir),
+        )
+    typer.echo(summary.model_dump_json(indent=2))
+    if summary.status == "FAILED":
+        raise typer.Exit(code=1)
 
 
 @app.command("sync-live")
