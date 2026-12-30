@@ -1,26 +1,26 @@
 # Daily PiT Ingestion Summary (2026-12-30)
 
-- **Run ID:** `d4c1943a-c420-4951-b4e0-023f1862e30a`
+- **Run ID:** `f5bfbf86-65c1-4be3-aae2-dd918098f83e`
 - **Status:** `PARTIAL`
 - **Universe:** `SANDBOX_48_V1`
 - **Checkpoint Window:** `2026-12-26` -> `2026-12-30` (overlap `3` days)
-- **Duration (s):** `118.58`
+- **Duration (s):** `103.23`
 
 ## Record Accounting
 
 - **Records Retrieved:** `48`
 - **Records Inserted:** `0`
-- **Records Updated:** `40`
-- **Duplicates Ignored:** `8`
+- **Records Updated:** `0`
+- **Duplicates Ignored:** `48`
 - **Records Rejected:** `0`
 - **OHLCV Bars Retrieved / Persisted:** `149` / `149`
 - **Corporate Actions Persisted:** `0`
 - **PiT Integrity Checks:** `4` passed, `2` failed, `0` blocked
-- **Failed Providers:** `['yfinance']`
+- **Failed Providers:** `['NONE']`
 
 ## Alerts
 
-- **[ERROR] `PROVIDER_UNAVAILABLE`** (yfinance): Provider 'yfinance' reported BLOCKED/FAILED responses during daily ingestion.
+- None triggered.
 
 ## Data-Quality Warnings
 

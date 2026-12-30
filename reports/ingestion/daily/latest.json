@@ -1,9 +1,9 @@
 {
-  "run_id": "d4c1943a-c420-4951-b4e0-023f1862e30a",
+  "run_id": "f5bfbf86-65c1-4be3-aae2-dd918098f83e",
   "run_date_utc": "2026-12-30",
-  "started_at_utc": "2026-12-30T00:09:53.904797Z",
-  "finished_at_utc": "2026-12-30T00:11:52.486901Z",
-  "duration_seconds": 118.582104,
+  "started_at_utc": "2026-12-30T00:13:35.040421Z",
+  "finished_at_utc": "2026-12-30T00:15:18.274004Z",
+  "duration_seconds": 103.233583,
   "status": "PARTIAL",
   "universe_name": "SANDBOX_48_V1",
   "checkpoint_window_start": "2026-12-26",
@@ -11,36 +11,20 @@
   "lookback_overlap_days": 3,
   "records_retrieved": 48,
   "records_inserted": 0,
-  "records_updated": 40,
-  "duplicates_ignored": 8,
+  "records_updated": 0,
+  "duplicates_ignored": 48,
   "records_rejected": 0,
   "ohlcv_bars_retrieved": 149,
   "ohlcv_bars_persisted": 149,
   "corporate_actions_persisted": 0,
-  "failed_providers": [
-    "yfinance"
-  ],
+  "failed_providers": [],
   "data_quality_warnings": [
     "yfinance [DHFL.BO]: No OHLCV data returned by yfinance for DHFL.BO (XBOM) [2026-12-26, 2026-12-30]; symbol may be delisted or historical coverage unavailable.",
     "yfinance [HDFC.BO]: No OHLCV data returned by yfinance for HDFC.BO (XBOM) [2026-12-26, 2026-12-30]; symbol may be delisted or historical coverage unavailable.",
     "DQ FAIL [PRICES/db_missing_ohlcv_audit]: {'missing_bars_count': 882}",
     "DQ FAIL [FILINGS/db_ingestion_checkpoint_health]: {'total_checkpoints': 169, 'ok': 135, 'partial': 31, 'blocked': 0, 'failed': 3}"
   ],
-  "alerts": [
-    {
-      "code": "PROVIDER_UNAVAILABLE",
-      "severity": "ERROR",
-      "provider": "yfinance",
-      "message": "Provider 'yfinance' reported BLOCKED/FAILED responses during daily ingestion.",
-      "details": {
-        "ok": 21,
-        "partial": 1,
-        "blocked": 0,
-        "failed": 2,
-        "filings": 0
-      }
-    }
-  ],
+  "alerts": [],
   "pit_checks_passed": 4,
   "pit_checks_failed": 2,
   "pit_checks_blocked": 0,
