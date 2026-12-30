@@ -17,10 +17,13 @@ from pit_research.api.dashboard import DASHBOARD_HTML
 from pit_research.api.phase2_service import (
     ForensicQuery,
     MacroExposureQuery,
+    build_entity_research_profile,
     build_forensics_payload,
     build_macro_exposure_payload,
     build_phase2_overview,
     build_predictive_payload,
+    get_forensic_flag_detail,
+    list_research_entities_payload,
 )
 from pit_research.db.engine import get_engine, session_scope
 from pit_research.db.models import (
@@ -338,6 +341,8 @@ def create_app() -> FastAPI:
         category: str | None = Query(default=None),
         severity: str | None = Query(default=None),
         detection_status: str | None = Query(default=None),
+        entity_id: UUID | None = None,
+        flag_type: str | None = Query(default=None),
         search: str | None = Query(default=None),
         page: int = Query(default=1, ge=1),
         page_size: int = Query(default=25, ge=1, le=100),
@@ -352,16 +357,29 @@ def create_app() -> FastAPI:
                     category=category,
                     severity=severity,
                     detection_status=detection_status,
+                    entity_id=entity_id,
+                    flag_type=flag_type,
                     search=search,
                     page=page,
                     page_size=page_size,
                 ),
             )
 
+    @application.get("/api/phase2/forensics/{flag_id}")
+    def get_phase2_forensic_detail(flag_id: UUID) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            detail = get_forensic_flag_detail(session, flag_id)
+            if detail is None:
+                raise HTTPException(status_code=404, detail="Forensic flag not found")
+            return detail
+
     @application.get("/api/phase2/macro")
     def get_phase2_macro(
         market: Literal["ALL", "US", "IN"] = "ALL",
         factor_id: str | None = None,
+        entity_id: UUID | None = None,
         window_sessions: int | None = None,
         significant_only: bool = False,
         search: str | None = None,
@@ -378,6 +396,7 @@ def create_app() -> FastAPI:
                 MacroExposureQuery(
                     market=market,
                     factor_id=factor_id,
+                    entity_id=entity_id,
                     window_sessions=window_sessions,
                     significant_only=significant_only,
                     search=search,
@@ -393,6 +412,26 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=503, detail="MariaDB database unavailable")
         with session_scope() as session:
             return build_predictive_payload(session, run_id=run_id)
+
+    @application.get("/api/phase2/entities")
+    def get_phase2_entities(
+        market: Literal["ALL", "US", "IN"] = Query(default="ALL"),
+        search: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            return list_research_entities_payload(session, market=market, search=search)
+
+    @application.get("/api/phase2/entities/{entity_id}")
+    def get_phase2_entity_profile(entity_id: UUID) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            profile = build_entity_research_profile(session, entity_id)
+            if profile is None:
+                raise HTTPException(status_code=404, detail="Entity not found")
+            return profile
 
     return application
 

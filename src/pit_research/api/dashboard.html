@@ -3,1115 +3,1831 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PiT Event Study Analytics Dashboard</title>
+  <title>PiT Financial Research — Phase 2 Forensic &amp; Macro Workstation</title>
+  <link rel="icon" href="data:," />
   <style>
     :root {
-      --bg: #0B0F17;
-      --card: #111827;
-      --card-elev: #162032;
-      --border: #1F2937;
-      --text: #F9FAFB;
-      --muted: #9CA3AF;
+      --bg-base: #0B0F17;
+      --bg-panel: #111827;
+      --bg-elevated: #161F30;
+      --bg-input: #0D1420;
+      --border: #1E293B;
+      --border-strong: #334155;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
       --cyan: #06B6D4;
       --teal: #14B8A6;
       --yellow: #EAB308;
-      --danger: #EF4444;
+      --red: #EF4444;
+      --orange: #F97316;
+      --green: #10B981;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      font-size: 14px;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
     }
-    header {
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1560px; margin: 0 auto; padding: 16px 20px 40px; }
+    header.topbar {
+      background: var(--bg-panel);
       border-bottom: 1px solid var(--border);
-      background: rgba(17, 24, 39, 0.94);
-      padding: 14px 24px;
+      padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 12px;
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
     }
-    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .brand h1 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.01em; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.7);
+    }
+    .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+    .brand-sub { font-size: 11px; color: var(--text-secondary); }
+    .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: var(--card-elev);
-      color: var(--cyan);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border-strong); background: var(--bg-elevated); color: var(--text-secondary);
     }
-    .badge.ok { color: var(--teal); border-color: rgba(20, 184, 166, 0.45); }
-    .badge.warn { color: var(--yellow); border-color: rgba(234, 179, 8, 0.45); }
-    .badge.err { color: var(--danger); border-color: rgba(239, 68, 68, 0.45); }
-    main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 48px 24px; display: grid; gap: 18px; }
-    .layout-split { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 18px; align-items: start; }
-    @media (max-width: 1120px) {
-      .layout-split { grid-template-columns: minmax(0, 1fr); }
+    .badge-cyan { border-color: rgba(6,182,212,0.45); color: var(--cyan); background: rgba(6,182,212,0.1); }
+    .badge-teal { border-color: rgba(20,184,166,0.45); color: var(--teal); background: rgba(20,184,166,0.1); }
+    .badge-yellow { border-color: rgba(234,179,8,0.45); color: var(--yellow); background: rgba(234,179,8,0.1); }
+    .badge-red { border-color: rgba(239,68,68,0.5); color: #FCA5A5; background: rgba(239,68,68,0.14); }
+    .badge-orange { border-color: rgba(249,115,22,0.5); color: #FDBA74; background: rgba(249,115,22,0.14); }
+    .badge-green { border-color: rgba(16,185,129,0.5); color: #6EE7B7; background: rgba(16,185,129,0.12); }
+
+    nav.tabs {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 10px 20px; background: #0E1420;
+      border-bottom: 1px solid var(--border);
     }
+    .tab-btn {
+      background: transparent; color: var(--text-secondary);
+      border: 1px solid transparent; border-radius: 6px;
+      padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text-primary); background: var(--bg-elevated); }
+    .tab-btn.active {
+      color: var(--cyan); background: rgba(6, 182, 212, 0.12);
+      border-color: rgba(6, 182, 212, 0.45);
+    }
+
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    .disclaimer-banner {
+      background: rgba(234, 179, 8, 0.08);
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      color: #FDE68A;
+      padding: 8px 12px; border-radius: 6px; margin-bottom: 14px;
+      font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .disclaimer-banner strong { color: var(--yellow); }
+
+    .kpi-grid {
+      display: grid; gap: 12px; margin-bottom: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    }
+    .kpi-card {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 14px;
+    }
+    .kpi-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .filter-bar {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
+    .filter-group label { font-size: 10px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; letter-spacing: 0.04em; }
+    select, input[type="text"], input[type="date"] {
+      background: var(--bg-input); color: var(--text-primary);
+      border: 1px solid var(--border-strong); border-radius: 5px;
+      padding: 6px 9px; font-size: 12px; font-family: var(--sans);
+    }
+    select:focus, input:focus { outline: none; border-color: var(--cyan); }
+
+    .btn {
+      background: var(--bg-elevated); color: var(--text-primary);
+      border: 1px solid var(--border-strong); border-radius: 5px;
+      padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--cyan); color: var(--cyan); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-active { background: rgba(6, 182, 212, 0.16); border-color: var(--cyan); color: var(--cyan); }
+
+    .grid-2 { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 14px; }
+    .grid-main-side { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); margin-bottom: 14px; }
+    @media (max-width: 1080px) {
+      .grid-2, .grid-main-side { grid-template-columns: 1fr; }
+    }
+
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
-      min-width: 0;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px; overflow: hidden;
     }
-    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 140px; }
-    select, input, button {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px; flex-wrap: wrap;
     }
-    button {
-      background: linear-gradient(135deg, var(--cyan), var(--teal));
-      color: #041016;
-      font-weight: 700;
-      border: none;
-      cursor: pointer;
-      padding: 8px 14px;
+    .card-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+    .card-subtitle { font-size: 11px; color: var(--text-secondary); }
+
+    .bucket-grid {
+      display: grid; gap: 8px; margin-bottom: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     }
-    button.secondary {
-      background: var(--card-elev);
-      color: var(--text);
-      border: 1px solid var(--border);
-      font-weight: 600;
+    .bucket-card {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 9px 11px; cursor: pointer; text-align: left;
+      transition: border-color 0.15s ease;
     }
-    button.toggle-btn {
-      background: var(--bg);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      font-weight: 600;
+    .bucket-card:hover { border-color: var(--cyan); }
+    .bucket-card.active { border-color: var(--cyan); background: rgba(6, 182, 212, 0.08); }
+    .bucket-name { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
+    .bucket-count { font-size: 18px; font-weight: 700; font-family: var(--mono); color: var(--text-primary); margin-top: 2px; }
+
+    .table-wrap { overflow-x: auto; max-height: 480px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      position: sticky; top: 0; background: #0E1523;
+      color: var(--text-secondary); text-align: left;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
+      padding: 8px 9px; border-bottom: 1px solid var(--border-strong); z-index: 2;
+      white-space: nowrap;
     }
-    button.toggle-btn.active {
-      background: rgba(6, 182, 212, 0.16);
-      color: var(--cyan);
-      border-color: var(--cyan);
+    td {
+      padding: 7px 9px; border-bottom: 1px solid var(--border);
+      vertical-align: top; color: var(--text-primary);
     }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .toggle-group { display: inline-flex; gap: 6px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
-    .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-    .kpi-value { font-size: 1.45rem; font-weight: 700; margin-top: 4px; color: var(--cyan); font-variant-numeric: tabular-nums; }
-    .kpi-value.teal { color: var(--teal); }
-    .kpi-value.yellow { color: var(--yellow); }
-    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    h2 { margin: 0 0 10px 0; font-size: 0.98rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .banner {
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 13px;
-      border: 1px solid var(--border);
-      background: var(--card-elev);
-      display: none;
-    }
-    .banner.show { display: block; }
-    .banner.warn { border-color: rgba(234, 179, 8, 0.5); color: var(--yellow); }
-    .banner.err { border-color: rgba(239, 68, 68, 0.6); color: #FCA5A5; }
-    .chart-wrap { width: 100%; overflow-x: auto; }
-    .table-wrap { width: 100%; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
-    tbody tr { cursor: pointer; transition: background 0.12s ease; }
-    tbody tr:hover, tbody tr.selected { background: rgba(6, 182, 212, 0.1); }
-    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr.clickable:hover { background: rgba(6, 182, 212, 0.07); }
+    tbody tr.selected { background: rgba(6, 182, 212, 0.14); }
+    .mono { font-family: var(--mono); }
     .pos { color: var(--teal); }
-    .neg { color: var(--danger); }
-    .na { color: var(--muted); }
-    .detail-panel { position: sticky; top: 72px; }
-    .detail-grid { display: grid; grid-template-columns: 1fr; gap: 10px; font-size: 12.5px; }
-    .detail-row { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-    .detail-k { color: var(--muted); }
-    .detail-v { color: var(--text); text-align: right; word-break: break-word; max-width: 65%; font-variant-numeric: tabular-nums; }
-    .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; font-size: 12.5px; color: var(--muted); }
-    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
-    .tab-bar { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 24px 0 24px; max-width: 1480px; margin: 0 auto; }
-    .tab-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .tab-btn.active { background: rgba(6, 182, 212, 0.16); color: var(--cyan); border-color: var(--cyan); }
-    .tab-pane { display: none; gap: 18px; }
-    .tab-pane.active { display: grid; }
-    .sev-CRITICAL { color: var(--danger); font-weight: 700; }
-    .sev-HIGH { color: var(--yellow); font-weight: 700; }
-    .sev-MEDIUM { color: var(--cyan); font-weight: 600; }
-    .sev-LOW { color: var(--teal); font-weight: 600; }
+    .neg { color: var(--red); }
+    .na-val { color: var(--text-muted); font-style: italic; }
+
+    .pagination {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-top: 10px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap;
+    }
+
+    .detail-kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 10px; font-size: 12px; margin-bottom: 10px; }
+    .detail-k { color: var(--text-secondary); font-weight: 600; }
+    .detail-v { color: var(--text-primary); word-break: break-word; }
+    pre.json-box {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 6px; padding: 10px; font-family: var(--mono);
+      font-size: 11px; color: #CBD5E1; overflow-x: auto; max-height: 220px; overflow-y: auto;
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    .chart-box { width: 100%; min-height: 230px; display: flex; align-items: center; justify-content: center; }
+    .chart-box svg { width: 100%; height: auto; display: block; }
+    .empty-state, .loading-state, .error-state {
+      padding: 24px; text-align: center; border-radius: 6px; font-size: 12px;
+    }
+    .loading-state { color: var(--cyan); background: rgba(6, 182, 212, 0.06); }
+    .empty-state { color: var(--text-secondary); background: rgba(148, 163, 184, 0.05); }
+    .error-state { color: #FCA5A5; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35); }
+
+    .matrix-table th, .matrix-table td { text-align: center; padding: 6px 7px; font-size: 11px; }
+    .matrix-table th:first-child, .matrix-table td:first-child { text-align: left; font-weight: 600; position: sticky; left: 0; background: #0E1523; z-index: 1; }
+    .matrix-cell { border-radius: 4px; cursor: pointer; font-family: var(--mono); }
   </style>
 </head>
 <body>
-  <header>
+  <header class="topbar">
     <div class="brand">
-      <h1>PiT Quantitative Research &amp; Governance Platform</h1>
-      <span id="dbStatusBadge" class="badge">Connecting MariaDB...</span>
-      <span id="dqSummaryBadge" class="badge ok">Data Quality: --</span>
+      <div class="brand-dot"></div>
+      <div>
+        <h1>PiT Financial Research Platform</h1>
+        <div class="brand-sub">Phase 1 Event Study &amp; Phase 2 Forensic, Macro &amp; Walk-Forward Intelligence Workstation</div>
+      </div>
     </div>
-    <div class="toggle-group" role="group" aria-label="Benchmark Mode Toggle">
-      <button id="btnMarketMode" class="toggle-btn active" type="button">Market-Adjusted</button>
-      <button id="btnSectorMode" class="toggle-btn" type="button">Sector-Adjusted</button>
-      <button id="btnRefresh" class="secondary" type="button">Refresh Live API</button>
+    <div class="status-row">
+      <span id="dbStatusBadge" class="badge badge-cyan">DB: Connecting...</span>
+      <span id="dqSummaryBadge" class="badge badge-teal">PiT Integrity: Checking</span>
+      <span id="pLeakageBadge" class="badge badge-yellow">Audit: Pending</span>
     </div>
   </header>
 
-  <nav class="tab-bar" role="tablist" aria-label="Dashboard Modules">
-    <button id="tabBtnEventStudy" class="tab-btn active" type="button">Event Study (Phase 1)</button>
-    <button id="tabBtnForensics" class="tab-btn" type="button">Forensic Red Flags (Phase 2)</button>
-    <button id="tabBtnMacro" class="tab-btn" type="button">Macro Exposure Matrix (Phase 2)</button>
-    <button id="tabBtnPredictive" class="tab-btn" type="button">Walk-Forward Validation (Phase 2)</button>
+  <nav class="tabs" role="tablist">
+    <button id="tabBtnForensics" class="tab-btn active" type="button" data-tab="forensics">View 1: Forensic Intelligence</button>
+    <button id="tabBtnMacro" class="tab-btn" type="button" data-tab="macro">View 2: Macro Exposure Matrix</button>
+    <button id="tabBtnPredictive" class="tab-btn" type="button" data-tab="predictive">View 3: Walk-Forward Validation</button>
+    <button id="tabBtnEntityProfile" class="tab-btn" type="button" data-tab="entity">View 4: Entity Research Profile</button>
+    <button id="tabBtnEventStudy" class="tab-btn" type="button" data-tab="eventStudy">Phase 1: Event Study Engine</button>
   </nav>
 
-  <main>
-    <div id="tabEventStudy" class="tab-pane active">
-    <section class="card" aria-label="Analytics Filters">
-      <div class="controls">
-        <label class="field">
-          Market
-          <select id="filterMarket">
-            <option value="ALL">Cross-Market (US + India)</option>
+  <main class="container">
+    <section id="panelForensics" class="view-panel active">
+      <div class="disclaimer-banner">
+        <span><strong>GOVERNANCE NOTICE:</strong> Deterministic indicators derived from official SEC EDGAR, NSE, BSE, and SEBI disclosures. A forensic flag indicates a disclosure or accounting risk signal, <strong>NOT</strong> a confirmed legal or accounting finding.</span>
+        <span id="fSourceBadge" class="badge badge-cyan">Source: mariadb</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Detected Flags</div>
+          <div id="fKpiTotal" class="kpi-value">--</div>
+          <div class="kpi-sub">Across filtered cohort</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Critical Severity</div>
+          <div id="fKpiCritical" class="kpi-value" style="color: var(--red);">--</div>
+          <div class="kpi-sub">Immediate escalation signals</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">High Severity</div>
+          <div id="fKpiHigh" class="kpi-value" style="color: var(--orange);">--</div>
+          <div class="kpi-sub">Material governance alerts</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">US Flags</div>
+          <div id="fKpiUs" class="kpi-value" style="color: var(--cyan);">--</div>
+          <div class="kpi-sub">SEC 8-K / Form 4 / XBRL</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">India Flags</div>
+          <div id="fKpiIn" class="kpi-value" style="color: var(--teal);">--</div>
+          <div class="kpi-sub">NSE / BSE / SEBI / RPT / Pledge</div>
+        </div>
+      </div>
+
+      <div id="fSignalBuckets" class="bucket-grid"></div>
+
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label for="fMarket">Market</label>
+          <select id="fMarket">
+            <option value="ALL">ALL Markets (US + IN)</option>
+            <option value="US">US (NYSE / NASDAQ)</option>
             <option value="IN">India (NSE / BSE)</option>
-            <option value="US">United States (NYSE / NASDAQ)</option>
           </select>
-        </label>
-        <label class="field">
-          Entity Cohort
-          <select id="filterCohort">
-            <option value="ALL">All (Active + Distressed)</option>
-            <option value="ACTIVE">Active Entities Only</option>
-            <option value="DISTRESSED">Distressed / Reconstructed</option>
+        </div>
+        <div class="filter-group">
+          <label for="fSignalBucket">Signal Category</label>
+          <select id="fSignalBucket">
+            <option value="">All Signal Families</option>
+            <option value="auditor_resignation">Auditor Resignation</option>
+            <option value="accounting_restatement">Accounting Restatement</option>
+            <option value="form4_cluster_selling">Form 4 Cluster Selling</option>
+            <option value="rpt_anomalies">RPT Anomalies</option>
+            <option value="promoter_pledge_changes">Promoter Pledge Changes</option>
+            <option value="sebi_enforcement">SEBI Enforcement</option>
+            <option value="sbc_dilution">SBC Dilution</option>
           </select>
-        </label>
-        <label class="field">
-          Event Type
-          <select id="filterFilingType">
-            <option value="ALL">All Event Types</option>
+        </div>
+        <div class="filter-group">
+          <label for="fSeverity">Severity</label>
+          <select id="fSeverity">
+            <option value="">ALL Severities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
           </select>
-        </label>
-        <label class="field">
-          Data Quality Status
-          <select id="filterStatus">
-            <option value="ALL">All Statuses</option>
-          </select>
-        </label>
-        <label class="field" style="flex: 1; min-width: 190px;">
-          Entity Search (Ticker / Legal Name)
-          <input id="filterSearch" type="search" placeholder="e.g. AAPL, YESBANK, Reliance..." />
-        </label>
-        <label class="field" style="min-width: 90px;">
-          Dist. Horizon
-          <select id="filterDistHorizon">
-            <option value="1">T+1</option>
-            <option value="5">T+5</option>
-            <option value="30" selected>T+30</option>
-          </select>
-        </label>
+        </div>
+        <div class="filter-group">
+          <label for="fEntity">Entity</label>
+          <select id="fEntity"><option value="">All Flagged Entities</option></select>
+        </div>
+        <div class="filter-group" style="flex:1; min-width:180px;">
+          <label for="fSearch">Search Ticker / Entity / Rule / Summary</label>
+          <input id="fSearch" type="text" placeholder="e.g. YESBANK, SVB, RPT, FORM4..." />
+        </div>
+        <button id="fResetBtn" class="btn" type="button">Reset Filters</button>
       </div>
-    </section>
 
-    <div id="stateBanner" class="banner" role="status"></div>
-
-    <section class="grid-4">
-      <div class="card">
-        <div class="kpi-label">Filtered Events</div>
-        <div id="kpiTotal" class="kpi-value">--</div>
-        <div id="kpiDqSub" class="kpi-sub">Complete vs partial tracked</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">T+1 Mean CAR / BHAR</div>
-        <div id="kpiT1" class="kpi-value teal">--</div>
-        <div id="kpiT1Sub" class="kpi-sub">1 session post anchor</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">T+5 Mean CAR / BHAR</div>
-        <div id="kpiT5" class="kpi-value">--</div>
-        <div id="kpiT5Sub" class="kpi-sub">5 sessions post anchor</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">T+30 Mean CAR / BHAR</div>
-        <div id="kpiT30" class="kpi-value yellow">--</div>
-        <div id="kpiT30Sub" class="kpi-sub">30 sessions post anchor</div>
-      </div>
-    </section>
-
-    <section class="layout-split">
-      <div style="display: grid; gap: 18px; min-width: 0;">
-        <div class="grid-2">
-          <div class="card">
-            <h2>
-              <span>Event-Study Return Distribution</span>
-              <span id="distMeta" class="badge">T+30</span>
-            </h2>
-            <div id="distChart" class="chart-wrap"></div>
-            <div class="legend">
-              <span><i class="dot" style="background:#06B6D4"></i>CAR (%)</span>
-              <span><i class="dot" style="background:#14B8A6"></i>BHAR (%)</span>
-              <span id="distMissingNote">Missing / incomplete horizons omitted (never zeroed)</span>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">US vs India Severity Comparison</div>
+              <div class="card-subtitle">Live counts by jurisdiction and deterministic rule tier</div>
             </div>
           </div>
-
-          <div class="card">
-            <h2>
-              <span>T+1, T+5 &amp; T+30 US vs India Comparison</span>
-              <span id="compModeBadge" class="badge">Market-Adjusted</span>
-            </h2>
-            <div id="comparisonChart" class="chart-wrap"></div>
-            <div class="legend">
-              <span><i class="dot" style="background:#06B6D4"></i>US Mean CAR</span>
-              <span><i class="dot" style="background:#38BDF8"></i>US Mean BHAR</span>
-              <span><i class="dot" style="background:#14B8A6"></i>India Mean CAR</span>
-              <span><i class="dot" style="background:#EAB308"></i>India Mean BHAR</span>
+          <div id="fUsInChart" class="chart-box"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Entity-Level Forensic Timeline</div>
+              <div class="card-subtitle">Plotted on next eligible execution session (click dot to inspect evidence)</div>
             </div>
           </div>
+          <div id="fEntityTimeline" class="chart-box"></div>
         </div>
+      </div>
 
+      <div class="grid-main-side">
         <div class="card">
-          <h2>
-            <span>Historical Event Timeline (Clickable Events)</span>
-            <span id="timelineMeta" class="badge">Chronological CAR (%)</span>
-          </h2>
-          <div id="timelineChart" class="chart-wrap"></div>
-        </div>
-
-        <div class="card">
-          <h2>
-            <span>Evaluated Events Ledger (Paginated MariaDB Results)</span>
-            <span id="tableCountBadge" class="badge">0 rows</span>
-          </h2>
+          <div class="card-header">
+            <div>
+              <div class="card-title">Forensic Flags Ledger</div>
+              <div class="card-subtitle">Click any row to load complete PiT provenance and evidence JSON</div>
+            </div>
+            <span id="fTableCount" class="badge">0 rows</span>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Market</th>
-                  <th>Ticker</th>
-                  <th>Company</th>
-                  <th>Cohort</th>
-                  <th>Event Type</th>
-                  <th>Exec Session UTC</th>
-                  <th class="num">T+1 CAR</th>
-                  <th class="num">T+5 CAR</th>
-                  <th class="num">T+30 CAR</th>
-                  <th class="num">T+30 BHAR</th>
-                  <th>DQ Status</th>
+                  <th>Exec Session (UTC)</th>
+                  <th>Entity / Hist. Ticker</th>
+                  <th>Mkt / Exch</th>
+                  <th>Flag Type / Rule</th>
+                  <th>Severity</th>
+                  <th>Metric / Threshold</th>
                 </tr>
               </thead>
-              <tbody id="eventsTbody">
-                <tr><td colspan="11">Loading real event-study results...</td></tr>
+              <tbody id="forensicTbody">
+                <tr><td colspan="6" class="loading-state">Loading forensic flags from MariaDB...</td></tr>
               </tbody>
             </table>
           </div>
           <div class="pagination">
-            <span id="pageInfo">Page 1 of 1</span>
-            <div class="toggle-group">
-              <button id="btnPrevPage" class="secondary" type="button">Previous</button>
-              <button id="btnNextPage" class="secondary" type="button">Next</button>
+            <span id="fPageInfo">Page 1 of 1</span>
+            <div style="display:flex; gap:8px;">
+              <button id="fBtnPrev" class="btn" type="button">Previous</button>
+              <button id="fBtnNext" class="btn" type="button">Next</button>
             </div>
           </div>
         </div>
 
         <div class="card">
-          <h2>
-            <span>Point-in-Time As-Of Universe Verification</span>
-            <button id="queryUniverseBtn" class="secondary" type="button">Query Snapshot</button>
-          </h2>
-          <div class="controls" style="margin-bottom: 10px;">
-            <label class="field">
-              As-Of Timestamp (UTC)
-              <input id="asOfInput" type="datetime-local" value="2020-06-01T12:00" />
-            </label>
+          <div class="card-header">
+            <div>
+              <div class="card-title">Evidence Detail Side Panel</div>
+              <div class="card-subtitle">Immutable disclosure trace &amp; rule evaluation</div>
+            </div>
           </div>
-          <div class="table-wrap">
+          <div id="fEvidenceDetail">
+            <div class="empty-state">Select any forensic flag row or timeline marker to inspect its evidence payload, timestamps, and disclosure link.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelMacro" class="view-panel">
+      <div class="disclaimer-banner">
+        <span><strong>EMPIRICAL STATISTICAL NOTICE:</strong> Rolling correlations and OLS/Newey-West betas reflect empirical co-movement measured strictly up to the selected <strong>As-Of Cutoff</strong>. Correlation does <strong>NOT</strong> establish causation.</span>
+        <span id="mCutoffBadge" class="badge badge-teal">As-Of: Latest</span>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label for="mMarket">Market</label>
+          <select id="mMarket">
+            <option value="ALL">ALL Markets</option>
+            <option value="US">US Equities</option>
+            <option value="IN">Indian Equities</option>
+          </select>
+        </div>
+        <div class="filter-group" style="min-width:190px;">
+          <label for="mEntity">Entity Selector</label>
+          <select id="mEntity"><option value="">All Entities</option></select>
+        </div>
+        <div class="filter-group" style="min-width:170px;">
+          <label for="mFactor">Macro Factor Selector</label>
+          <select id="mFactor"><option value="">All Macro Factors</option></select>
+        </div>
+        <div class="filter-group" style="min-width:185px;">
+          <label for="mAsOfSelect">Historical As-Of Cutoff</label>
+          <select id="mAsOfSelect"><option value="">Latest Verified Cutoff</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="mAsOfDate">Custom Cutoff Date (UTC)</label>
+          <input id="mAsOfDate" type="date" />
+        </div>
+        <div class="filter-group">
+          <label for="mWindow">Rolling Window</label>
+          <select id="mWindow">
+            <option value="">All Windows</option>
+            <option value="60">60 Sessions</option>
+            <option value="252">252 Sessions</option>
+          </select>
+        </div>
+        <div class="filter-group" style="min-width:150px;">
+          <label for="mSearch">Search</label>
+          <input id="mSearch" type="text" placeholder="Ticker or factor..." />
+        </div>
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary); padding-bottom:6px; cursor:pointer;">
+          <input id="mSigOnly" type="checkbox" /> p &lt; 0.05 only
+        </label>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Interactive Entity &times; Macro Factor Correlation Matrix</div>
+            <div class="card-subtitle">Click any cell to filter entity &amp; factor; missing pairs remain N/A (never coerced to zero)</div>
+          </div>
+          <span id="mMatrixCutoffLabel" class="badge badge-cyan">Cutoff: --</span>
+        </div>
+        <div id="mCorrMatrix" class="table-wrap">
+          <div class="loading-state">Loading empirical macro correlation matrix...</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Empirical Factor Exposure &amp; Hypothesis Validation Table</div>
+            <div class="card-subtitle">Rolling 60d &amp; 252d correlation, beta, Newey-West/OLS p-value, expected sign &amp; revenue share</div>
+          </div>
+          <span id="mTotalBadge" class="badge">0 exposures</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Entity / Mkt</th>
+                <th>Factor</th>
+                <th>Exp Sign</th>
+                <th>Rev Share</th>
+                <th>60d Corr</th>
+                <th>252d Corr</th>
+                <th>Beta</th>
+                <th>P-Value</th>
+                <th>Obs</th>
+                <th>Status</th>
+                <th>As-Of UTC</th>
+              </tr>
+            </thead>
+            <tbody id="macroTbody">
+              <tr><td colspan="11" class="loading-state">Loading macro exposures...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="mPageInfo">Page 1 of 1</span>
+          <div style="display:flex; gap:8px;">
+            <button id="mBtnPrev" class="btn" type="button">Previous</button>
+            <button id="mBtnNext" class="btn" type="button">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Historical Exposure Changes &amp; Dated Hypothesis Lineage</div>
+            <div class="card-subtitle">MariaDB Application-Time Periods [valid_from, valid_to) &amp; entity rolling history at selected cutoff</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Entity / Factor</th>
+                <th>Category</th>
+                <th>Expected Sign</th>
+                <th>Rev Share %</th>
+                <th>Status</th>
+                <th>Valid From (UTC)</th>
+                <th>Valid To (UTC)</th>
+                <th>Evidence Source / Rolling Ver</th>
+              </tr>
+            </thead>
+            <tbody id="mHistoryTbody">
+              <tr><td colspan="8" class="loading-state">Loading exposure history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelPredictive" class="view-panel">
+      <div class="disclaimer-banner">
+        <span><strong>VALIDATION NOTICE:</strong> Purged expanding walk-forward out-of-sample experiments on <strong>T+5 Market-Adjusted CAR</strong>. Historical statistical comparisons and confidence intervals are <strong>NOT</strong> guaranteed future investment returns.</span>
+        <span id="pAuditBadge" class="badge badge-green">Leakage Audit: Checking...</span>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Step 3 Experiment Comparison Matrix (MODEL_0 .. MODEL_5 + LOGIT_BINARY)</div>
+            <div class="card-subtitle">Naive baselines vs Market-only vs Event vs Event + Forensic vs Full Macro-Enhanced</div>
+          </div>
+          <span id="pExpCountBadge" class="badge badge-cyan">0 runs</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Experiment</th>
+                <th>Model Type</th>
+                <th>Coverage</th>
+                <th>Rank IC</th>
+                <th>Hit Rate</th>
+                <th>Mean T+5 CAR</th>
+                <th>Flag vs Unflagged Spread</th>
+                <th>Spread t-stat</th>
+                <th>OOS R&sup2;</th>
+                <th>95% Clustered CI</th>
+                <th>Audit</th>
+              </tr>
+            </thead>
+            <tbody id="pSuiteTbody">
+              <tr><td colspan="11" class="loading-state">Loading Step 3 validation suite...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Fold-Level Spearman Rank IC &amp; Hit Rate</div>
+              <div class="card-subtitle">Out-of-sample progression across chronological expanding folds</div>
+            </div>
+            <select id="pRunSelect"></select>
+          </div>
+          <div id="pFoldIcChart" class="chart-box"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">T+5 CAR Mean &amp; Flagged Spread Across Feature Groups</div>
+              <div class="card-subtitle">Bars show model spread &amp; mean T+5 CAR (%) from MariaDB Step 3 runs</div>
+            </div>
+          </div>
+          <div id="pCarCompareChart" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Chronological Purged &amp; Embargoed Fold Detail</div>
+            <div class="card-subtitle">Training windows strictly end before test window after purge + session embargo</div>
+          </div>
+          <span id="pRunMetaBadge" class="badge">--</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fold</th>
+                <th>Train Window (UTC)</th>
+                <th>Purged / Embargoed</th>
+                <th>Test Window (UTC)</th>
+                <th>Test N (+ / -)</th>
+                <th>Rank IC</th>
+                <th>Hit Rate</th>
+                <th>OOS R&sup2;</th>
+                <th>CAR Spread</th>
+              </tr>
+            </thead>
+            <tbody id="predFoldsTbody">
+              <tr><td colspan="9" class="loading-state">Loading fold metrics...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelEntityProfile" class="view-panel">
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label for="eMarket">Market</label>
+          <select id="eMarket">
+            <option value="ALL">ALL Entities</option>
+            <option value="US">US</option>
+            <option value="IN">IN</option>
+          </select>
+        </div>
+        <div class="filter-group" style="min-width:190px;">
+          <label for="eSearch">Filter List</label>
+          <input id="eSearch" type="text" placeholder="Search company or ticker..." />
+        </div>
+        <div class="filter-group" style="flex:1; min-width:260px;">
+          <label for="eSelect">Select Entity Research Profile</label>
+          <select id="eSelect"><option value="">Loading sandbox entities...</option></select>
+        </div>
+        <button id="eRefreshBtn" class="btn" type="button">Reload Profile</button>
+      </div>
+
+      <div id="eIdentityCard" class="kpi-grid"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Historical Security Identifiers &amp; Corporate Actions</div>
+              <div class="card-subtitle">Immutable entity UUID mapped across [valid_from, valid_to) intervals</div>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:280px;">
             <table>
-              <thead><tr><th>Market</th><th>Symbol</th><th>Legal Name</th><th>Status</th><th>Exchange</th></tr></thead>
-              <tbody id="universeTbody"><tr><td colspan="5">Loading PiT snapshot...</td></tr></tbody>
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th>Exchange</th>
+                  <th>ISIN / CIK</th>
+                  <th>Valid From</th>
+                  <th>Valid To</th>
+                </tr>
+              </thead>
+              <tbody id="eIdentTbody"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:10px;" class="card-subtitle">Corporate Actions</div>
+          <div class="table-wrap" style="max-height:160px; margin-top:4px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ex-Date</th>
+                  <th>Action Type</th>
+                  <th>Split / Cash</th>
+                  <th>Successor Entity</th>
+                </tr>
+              </thead>
+              <tbody id="eCorporateActionsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Historical Filing &amp; Execution Timeline</div>
+              <div class="card-subtitle">Verified publication timestamp vs next eligible session open</div>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:380px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Published (UTC)</th>
+                  <th>Next Exec Session</th>
+                  <th>Type / Exch</th>
+                  <th>Headline / Provider</th>
+                </tr>
+              </thead>
+              <tbody id="eFilingsTbody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <aside class="card detail-panel" aria-label="Event Detail Side Panel">
-        <h2>
-          <span>Event Detail Side Panel</span>
-          <span id="detailStatusBadge" class="badge">Select event</span>
-        </h2>
-        <div id="eventDetailBody" class="detail-grid">
-          <p style="color: var(--muted); margin: 4px 0;">
-            Click any event row or timeline point to inspect full timestamps, benchmarks, CAR vs BHAR, corporate actions, and data provenance.
-          </p>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Detected Forensic Indicators</div>
+              <div class="card-subtitle">Click a flag to inspect its full disclosure evidence in View 1</div>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:300px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Published (UTC)</th>
+                  <th>Flag Type</th>
+                  <th>Severity</th>
+                  <th>Metric / Threshold</th>
+                </tr>
+              </thead>
+              <tbody id="eFlagsTbody"></tbody>
+            </table>
+          </div>
         </div>
-      </aside>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Macro Exposure History</div>
+              <div class="card-subtitle">Dated factor hypotheses &amp; rolling empirical betas</div>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:300px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Factor</th>
+                  <th>Window / Category</th>
+                  <th>60d / 252d Corr</th>
+                  <th>Beta / p-val</th>
+                  <th>Status / Validity</th>
+                </tr>
+              </thead>
+              <tbody id="eMacroTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Event-Study Results (T+5) &amp; Predictive Validation Coverage</div>
+            <div class="card-subtitle">Point-in-Time market &amp; sector CAR / BHAR plus OOS predictive sample readiness</div>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:300px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Event Anchor (UTC)</th>
+                <th>Filing Type</th>
+                <th>Benchmark</th>
+                <th>Market CAR (T+5)</th>
+                <th>Market BHAR (T+5)</th>
+                <th>Sector CAR (T+5)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="eEventsTbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
-    </div>
 
-    <div id="tabForensics" class="tab-pane">
-      <section class="grid-4">
-        <div class="card"><div class="kpi-label">Active Rules</div><div id="fKpiRules" class="kpi-value">--</div><div class="kpi-sub">MariaDB versioned catalog</div></div>
-        <div class="card"><div class="kpi-label">Triggered Flags</div><div id="fKpiTriggered" class="kpi-value yellow">--</div><div class="kpi-sub">Source-backed disclosures</div></div>
-        <div class="card"><div class="kpi-label">Critical / High</div><div id="fKpiCritHigh" class="kpi-value" style="color: var(--danger);">--</div><div class="kpi-sub">High-severity governance signals</div></div>
-        <div class="card"><div class="kpi-label">Indeterminate</div><div id="fKpiIndet" class="kpi-value teal">--</div><div class="kpi-sub">Missing XBRL/source preserved</div></div>
-      </section>
-      <section class="card">
-        <div class="controls">
-          <label class="field">Market
-            <select id="fMarket"><option value="ALL">All (US + IN)</option><option value="US">US</option><option value="IN">India</option></select>
-          </label>
-          <label class="field">Category
-            <select id="fCategory"><option value="">All Categories</option><option value="RESTATEMENT">RESTATEMENT</option><option value="LATE_FILING">LATE_FILING</option><option value="AUDITOR">AUDITOR</option><option value="ACCRUALS_XBRL">ACCRUALS_XBRL</option><option value="INSIDER_PLEDGE">INSIDER_PLEDGE</option><option value="GOVERNANCE">GOVERNANCE</option><option value="RATING_DISTRESS">RATING_DISTRESS</option></select>
-          </label>
-          <label class="field">Severity
-            <select id="fSeverity"><option value="">All</option><option value="CRITICAL">CRITICAL</option><option value="HIGH">HIGH</option><option value="MEDIUM">MEDIUM</option><option value="LOW">LOW</option></select>
-          </label>
-          <label class="field">Status
-            <select id="fDetStatus"><option value="">All</option><option value="TRIGGERED">TRIGGERED</option><option value="INDETERMINATE_MISSING_DATA">INDETERMINATE</option></select>
-          </label>
-          <label class="field" style="flex:1;min-width:190px;">Search Rule / Ticker
-            <input id="fSearch" type="search" placeholder="e.g. AAPL, YESBANK, 4.02, Pledge..." />
-          </label>
+    <section id="panelEventStudy" class="view-panel">
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label>Adjustment Benchmark</label>
+          <div style="display:flex; gap:6px;">
+            <button id="btnMarketMode" class="btn btn-active" type="button">Market-Adjusted</button>
+            <button id="btnSectorMode" class="btn" type="button">Sector-Adjusted</button>
+          </div>
         </div>
-      </section>
-      <section class="card">
-        <h2><span>Deterministic Forensic Flags &amp; Source Lineage</span><span id="fCountBadge" class="badge">0 flags</span></h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Ticker</th><th>Mkt</th><th>Rule ID</th><th>Category</th><th>Severity</th><th class="num">Score</th><th>Published UTC</th><th>Exec Anchor UTC</th><th>Status</th><th>Evidence Summary</th></tr>
-            </thead>
-            <tbody id="forensicTbody"><tr><td colspan="10">Switch to tab to load forensic flags...</td></tr></tbody>
-          </table>
+        <div class="filter-group">
+          <label for="filterMarket">Market</label>
+          <select id="filterMarket">
+            <option value="ALL">ALL</option>
+            <option value="US">US</option>
+            <option value="IN">IN</option>
+          </select>
         </div>
-      </section>
-    </div>
+        <div class="filter-group">
+          <label for="filterCohort">Cohort</label>
+          <select id="filterCohort">
+            <option value="ALL">ALL</option>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="DISTRESSED">DISTRESSED</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterFilingType">Event Type</label>
+          <select id="filterFilingType"><option value="">All Types</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="filterStatus">DQ Status</label>
+          <select id="filterStatus"><option value="">All Statuses</option></select>
+        </div>
+        <div class="filter-group" style="flex:1; min-width:170px;">
+          <label for="filterSearch">Entity Search</label>
+          <input id="filterSearch" type="text" placeholder="Search ticker or entity..." />
+        </div>
+      </div>
 
-    <div id="tabMacro" class="tab-pane">
-      <section class="grid-4">
-        <div class="card"><div class="kpi-label">Macro Factor Series</div><div id="mKpiSeries" class="kpi-value">--</div><div class="kpi-sub">US / IN / Global live series</div></div>
-        <div class="card"><div class="kpi-label">Macro Observations</div><div id="mKpiObs" class="kpi-value teal">--</div><div class="kpi-sub">Publication-lag separated</div></div>
-        <div class="card"><div class="kpi-label">Exposure Intervals</div><div id="mKpiExp" class="kpi-value">--</div><div class="kpi-sub">Application-Time WITHOUT OVERLAPS</div></div>
-        <div class="card"><div class="kpi-label">Significant (p &lt; 0.05)</div><div id="mKpiSig" class="kpi-value yellow">--</div><div class="kpi-sub">Statistically significant betas</div></div>
-      </section>
-      <section class="card">
-        <div class="controls">
-          <label class="field">Market
-            <select id="mMarket"><option value="ALL">All</option><option value="US">US</option><option value="IN">India</option></select>
-          </label>
-          <label class="field">Factor
-            <select id="mFactor"><option value="">All Factors</option></select>
-          </label>
-          <label class="field">Window
-            <select id="mWindow"><option value="">All Windows</option><option value="60">60 Sessions</option><option value="120">120 Sessions</option></select>
-          </label>
-          <label class="field">Significance
-            <select id="mSigOnly"><option value="false">All Exposures</option><option value="true">Significant Only (p &lt; 0.05)</option></select>
-          </label>
-          <label class="field" style="flex:1;min-width:190px;">Search Ticker
-            <input id="mSearch" type="search" placeholder="Filter ticker or factor..." />
-          </label>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Event-Study Distribution (T+5 CAR vs BHAR)</div>
+          </div>
+          <div id="distChart" class="chart-box"></div>
         </div>
-      </section>
-      <section class="card">
-        <h2><span>Entity Rolling Macro Factor Betas &amp; Application-Time Intervals</span><span id="mCountBadge" class="badge">0 rows</span></h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Ticker</th><th>Factor</th><th class="num">Win</th><th class="num">N</th><th class="num">Corr</th><th class="num">Beta</th><th class="num">t-Stat</th><th class="num">p-Val</th><th class="num">R²</th><th>Valid From</th><th>Valid To (UTC)</th></tr>
-            </thead>
-            <tbody id="macroTbody"><tr><td colspan="11">Switch to tab to load macro exposures...</td></tr></tbody>
-          </table>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Horizon Comparison (T+1, T+5, T+30)</div>
+          </div>
+          <div id="comparisonChart" class="chart-box"></div>
         </div>
-      </section>
-    </div>
+      </div>
 
-    <div id="tabPredictive" class="tab-pane">
-      <section class="grid-4">
-        <div class="card"><div class="kpi-label">Validation Runs</div><div id="pKpiRuns" class="kpi-value">--</div><div class="kpi-sub">Purged walk-forward runs</div></div>
-        <div class="card"><div class="kpi-label">Leakage Audit</div><div id="pKpiAudit" class="kpi-value teal">--</div><div class="kpi-sub">Chronological + feature check</div></div>
-        <div class="card"><div class="kpi-label">OOS Primary Metric</div><div id="pKpiMetric" class="kpi-value">--</div><div id="pKpiMetricSub" class="kpi-sub">Selected run metric</div></div>
-        <div class="card"><div class="kpi-label">Purge + Embargo</div><div id="pKpiPurge" class="kpi-value yellow">--</div><div class="kpi-sub">Min 30 trading sessions</div></div>
-      </section>
-      <section class="card">
-        <div class="controls">
-          <label class="field" style="min-width:280px;">Select Validation Run
-            <select id="pRunSelect"><option value="">Latest Run</option></select>
-          </label>
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-header">
+          <div class="card-title">Historical Event Timeline</div>
         </div>
-      </section>
-      <section class="card">
-        <h2><span>Out-of-Sample Fold Breakdown (Zero Future Leakage)</span><span id="pAuditBadge" class="badge">--</span></h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Fold</th><th>Train End</th><th>Test Start</th><th>Test End</th><th class="num">Raw Train</th><th class="num">Purged</th><th class="num">Eff. Train</th><th class="num">Test N</th><th>Fold OOS Metrics</th></tr>
-            </thead>
-            <tbody id="predFoldsTbody"><tr><td colspan="9">Switch to tab to load walk-forward validation...</td></tr></tbody>
-          </table>
+        <div id="timelineChart" class="chart-box"></div>
+      </div>
+
+      <div class="grid-main-side">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Event Study Horizon Results</div>
+            <span id="esCountBadge" class="badge">0 events</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Anchor (UTC)</th>
+                  <th>Ticker / Entity</th>
+                  <th>Type</th>
+                  <th>T+1</th>
+                  <th>T+5</th>
+                  <th>T+30</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="eventsTbody">
+                <tr><td colspan="7" class="loading-state">Loading event study analytics...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="esPageInfo">Page 1 of 1</span>
+            <div style="display:flex; gap:8px;">
+              <button id="btnPrevPage" class="btn" type="button">Previous</button>
+              <button id="btnNextPage" class="btn" type="button">Next</button>
+            </div>
+          </div>
         </div>
-      </section>
-    </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Event Detail Side Panel</div>
+          </div>
+          <div id="eventDetailBody">
+            <div class="empty-state">Select any event row to view T+1, T+5, and T+30 CAR &amp; BHAR metrics and corporate action provenance.</div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
-    const state = {
-      benchmarkMode: "MARKET",
-      market: "ALL",
-      cohort: "ALL",
-      filingType: "ALL",
-      status: "ALL",
-      search: "",
-      distHorizon: 30,
-      page: 1,
-      pageSize: 20,
-      selectedEventId: null,
-      lastPayload: null,
-    };
+    (function () {
+      const state = {
+        activeTab: "forensics",
+        esMode: "market",
+        esPage: 1,
+        fPage: 1,
+        mPage: 1,
+        selectedFlagId: null,
+        fSignalBucket: "",
+        macroData: null,
+        predictiveData: null,
+        entitiesList: [],
+        entityProfileLoaded: false,
+        eventStudyLoaded: false
+      };
 
-    const fmtPct = (v) => {
-      if (v === null || v === undefined || Number.isNaN(Number(v))) return "N/A";
-      const pct = Number(v) * 100;
-      return (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
-    };
+      const el = (id) => document.getElementById(id);
 
-    const clsRet = (v) => (v === null || v === undefined ? "na" : Number(v) >= 0 ? "pos" : "neg");
-
-    function showBanner(kind, msg) {
-      const el = document.getElementById("stateBanner");
-      if (!msg) {
-        el.className = "banner";
-        el.textContent = "";
-        return;
-      }
-      el.className = `banner show ${kind}`;
-      el.textContent = msg;
-    }
-
-    function pickMetric(obj, hPrefix, kind) {
-      const p = state.benchmarkMode === "SECTOR" ? "sector" : "market";
-      return obj[`${hPrefix}_${p}_${kind}`];
-    }
-
-    function syncFilterOptions(selectEl, values, defaultLabel, currentVal) {
-      const existing = new Set(values);
-      selectEl.innerHTML = `<option value="ALL">${defaultLabel}</option>` +
-        values.map((v) => `<option value="${v}">${v}</option>`).join("");
-      selectEl.value = existing.has(currentVal) ? currentVal : "ALL";
-    }
-
-    function renderDistributionChart(payload) {
-      const container = document.getElementById("distChart");
-      const h = state.distHorizon;
-      const prefix = `t${h}`;
-      const carKey = `${prefix}_${state.benchmarkMode === "SECTOR" ? "sector" : "market"}_car`;
-      const bharKey = `${prefix}_${state.benchmarkMode === "SECTOR" ? "sector" : "market"}_bhar`;
-      const carVals = (payload.distribution || []).map((d) => d[carKey]).filter((v) => v !== null && v !== undefined).map(Number);
-      const bharVals = (payload.distribution || []).map((d) => d[bharKey]).filter((v) => v !== null && v !== undefined).map(Number);
-      const missingCount = (payload.distribution || []).length - carVals.length;
-      document.getElementById("distMeta").textContent = `T+${h} ${state.benchmarkMode === "SECTOR" ? "Sector" : "Market"} (n=${carVals.length})`;
-      document.getElementById("distMissingNote").textContent = missingCount > 0
-        ? `${missingCount} incomplete/missing horizon(s) excluded (never zeroed)`
-        : `All ${carVals.length} sampled events complete`;
-
-      if (carVals.length === 0) {
-        container.innerHTML = '<div style="padding:28px;color:var(--muted);text-align:center;">No complete CAR/BHAR observations for current filter & benchmark selection.</div>';
-        return;
+      function esc(v) {
+        if (v === null || v === undefined) return "";
+        return String(v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
       }
 
-      const bins = [
-        { label: "<-10%", min: -Infinity, max: -0.10 },
-        { label: "-10..-5%", min: -0.10, max: -0.05 },
-        { label: "-5..-2%", min: -0.05, max: -0.02 },
-        { label: "-2..0%", min: -0.02, max: 0.0 },
-        { label: "0..+2%", min: 0.0, max: 0.02 },
-        { label: "+2..+5%", min: 0.02, max: 0.05 },
-        { label: "+5..+10%", min: 0.05, max: 0.10 },
-        { label: ">+10%", min: 0.10, max: Infinity },
-      ];
-      const countsCar = bins.map((b) => carVals.filter((v) => v >= b.min && v < b.max).length);
-      const countsBhar = bins.map((b) => bharVals.filter((v) => v >= b.min && v < b.max).length);
-      const maxC = Math.max(1, ...countsCar, ...countsBhar);
-      const W = 540, H = 220, padL = 36, padB = 34, padT = 16, padR = 12;
-      const plotW = W - padL - padR, plotH = H - padT - padB;
-      const slotW = plotW / bins.length;
-      const barW = Math.max(8, (slotW - 10) / 2);
-
-      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="CAR vs BHAR distribution">`;
-      svg += `<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#374151" />`;
-      const zeroX = padL + 4 * slotW;
-      svg += `<line x1="${zeroX}" y1="${padT}" x2="${zeroX}" y2="${padT + plotH}" stroke="#EAB308" stroke-dasharray="4 3" />`;
-
-      bins.forEach((b, idx) => {
-        const x0 = padL + idx * slotW + 4;
-        const hCar = (countsCar[idx] / maxC) * plotH;
-        const hBhar = (countsBhar[idx] / maxC) * plotH;
-        svg += `<rect x="${x0}" y="${padT + plotH - hCar}" width="${barW}" height="${hCar}" fill="#06B6D4" rx="2"><title>${b.label} CAR: ${countsCar[idx]}</title></rect>`;
-        svg += `<rect x="${x0 + barW + 2}" y="${padT + plotH - hBhar}" width="${barW}" height="${hBhar}" fill="#14B8A6" rx="2"><title>${b.label} BHAR: ${countsBhar[idx]}</title></rect>`;
-        svg += `<text x="${x0 + barW}" y="${H - 12}" text-anchor="middle" fill="#9CA3AF" font-size="11">${b.label}</text>`;
-      });
-      svg += `<text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="#9CA3AF" font-size="11">${maxC}</text>`;
-      svg += `<text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="#9CA3AF" font-size="11">0</text>`;
-      svg += "</svg>";
-      container.innerHTML = svg;
-    }
-
-    function renderComparisonChart(payload) {
-      const container = document.getElementById("comparisonChart");
-      const rows = payload.summary?.horizon_comparison || [];
-      const isSec = state.benchmarkMode === "SECTOR";
-      document.getElementById("compModeBadge").textContent = isSec ? "Sector-Adjusted" : "Market-Adjusted";
-
-      const horizons = [1, 5, 30];
-      const series = [];
-      horizons.forEach((h) => {
-        const us = rows.find((r) => r.market === "US" && r.horizon_days === h) || {};
-        const ind = rows.find((r) => r.market === "IN" && r.horizon_days === h) || {};
-        series.push({
-          h,
-          usCar: (isSec ? us.mean_sector_car : us.mean_market_car),
-          usBhar: (isSec ? us.mean_sector_bhar : us.mean_market_bhar),
-          inCar: (isSec ? ind.mean_sector_car : ind.mean_market_car),
-          inBhar: (isSec ? ind.mean_sector_bhar : ind.mean_market_bhar),
-        });
-      });
-
-      const allNums = series.flatMap((s) => [s.usCar, s.usBhar, s.inCar, s.inBhar]).filter((v) => v !== null && v !== undefined).map((v) => Number(v) * 100);
-      if (allNums.length === 0) {
-        container.innerHTML = '<div style="padding:28px;color:var(--muted);text-align:center;">No cross-market horizon comparison values available for current filters.</div>';
-        return;
+      function fmtNum(val, decimals = 4) {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) {
+          return '<span class="na-val">N/A</span>';
+        }
+        return Number(val).toFixed(decimals);
       }
 
-      const maxAbs = Math.max(0.5, ...allNums.map((v) => Math.abs(v)));
-      const W = 540, H = 220, padL = 44, padR = 12, padT = 16, padB = 34;
-      const plotW = W - padL - padR, plotH = H - padT - padB;
-      const zeroY = padT + plotH / 2;
-      const scaleY = (plotH / 2 - 8) / maxAbs;
-      const groupW = plotW / horizons.length;
-      const barW = 20;
+      function fmtPct(val, decimals = 2) {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) {
+          return '<span class="na-val">N/A</span>';
+        }
+        const n = Number(val) * 100;
+        const cls = n > 0 ? "pos" : (n < 0 ? "neg" : "");
+        return '<span class="' + cls + '">' + (n > 0 ? "+" : "") + n.toFixed(decimals) + "%</span>";
+      }
 
-      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Cross-market horizon comparison">`;
-      svg += `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#4B5563" />`;
-      svg += `<text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="#9CA3AF" font-size="11">+${maxAbs.toFixed(1)}%</text>`;
-      svg += `<text x="${padL - 6}" y="${zeroY + 4}" text-anchor="end" fill="#9CA3AF" font-size="11">0%</text>`;
-      svg += `<text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="#9CA3AF" font-size="11">-${maxAbs.toFixed(1)}%</text>`;
+      function fmtRawPct(val, decimals = 1) {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) {
+          return '<span class="na-val">N/A</span>';
+        }
+        return Number(val).toFixed(decimals) + "%";
+      }
 
-      series.forEach((s, idx) => {
-        const gx = padL + idx * groupW + 24;
-        const bars = [
-          { val: s.usCar, color: "#06B6D4", label: `US T+${s.h} CAR` },
-          { val: s.usBhar, color: "#38BDF8", label: `US T+${s.h} BHAR` },
-          { val: s.inCar, color: "#14B8A6", label: `IN T+${s.h} CAR` },
-          { val: s.inBhar, color: "#EAB308", label: `IN T+${s.h} BHAR` },
-        ];
-        bars.forEach((b, bIdx) => {
-          const x = gx + bIdx * (barW + 6);
-          if (b.val === null || b.val === undefined) {
-            svg += `<rect x="${x}" y="${zeroY - 2}" width="${barW}" height="4" fill="#374151"><title>${b.label}: N/A</title></rect>`;
-          } else {
-            const pct = Number(b.val) * 100;
-            const bh = Math.max(2, Math.abs(pct) * scaleY);
-            const y = pct >= 0 ? zeroY - bh : zeroY;
-            svg += `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" fill="${b.color}" rx="2"><title>${b.label}: ${fmtPct(b.val)}</title></rect>`;
+      function fmtTs(iso) {
+        if (!iso) return '<span class="na-val">N/A</span>';
+        return esc(String(iso).replace("T", " ").slice(0, 19));
+      }
+
+      function sevBadge(sev) {
+        const s = String(sev || "LOW").toUpperCase();
+        if (s === "CRITICAL") return '<span class="badge badge-red">CRITICAL</span>';
+        if (s === "HIGH") return '<span class="badge badge-orange">HIGH</span>';
+        if (s === "MEDIUM") return '<span class="badge badge-yellow">MEDIUM</span>';
+        return '<span class="badge badge-teal">' + esc(s) + "</span>";
+      }
+
+      function statusBadge(st) {
+        const s = String(st || "UNKNOWN");
+        if (s === "CONFIRMED" || s === "COMPLETE" || s === "PASS") return '<span class="badge badge-green">' + esc(s) + "</span>";
+        if (s === "REFUTED" || s === "FAILED") return '<span class="badge badge-red">' + esc(s) + "</span>";
+        if (s === "UNSTABLE" || s === "PENDING" || s.startsWith("INCOMPLETE")) return '<span class="badge badge-yellow">' + esc(s) + "</span>";
+        return '<span class="badge">' + esc(s) + "</span>";
+      }
+
+      function buildParams(obj) {
+        const p = new URLSearchParams();
+        Object.entries(obj).forEach(([k, v]) => {
+          if (v !== null && v !== undefined && String(v).trim() !== "") {
+            p.set(k, String(v).trim());
           }
         });
-        svg += `<text x="${gx + 46}" y="${H - 10}" text-anchor="middle" fill="#F9FAFB" font-size="12" font-weight="600">T+${s.h}</text>`;
-      });
-      svg += "</svg>";
-      container.innerHTML = svg;
-    }
-
-    function renderTimeline(payload) {
-      const container = document.getElementById("timelineChart");
-      const h = state.distHorizon;
-      const key = `t${h}_${state.benchmarkMode === "SECTOR" ? "sector" : "market"}_car`;
-      const points = (payload.timeline || []).filter((p) => p[key] !== null && p[key] !== undefined);
-      document.getElementById("timelineMeta").textContent = `T+${h} ${state.benchmarkMode === "SECTOR" ? "Sector" : "Market"} CAR (${points.length} plotted events)`;
-
-      if (points.length === 0) {
-        container.innerHTML = '<div style="padding:24px;color:var(--muted);text-align:center;">No complete timeline points available for this filter.</div>';
-        return;
+        return p;
       }
 
-      const times = points.map((p) => new Date(p.event_anchor_utc).getTime());
-      const tMin = Math.min(...times), tMax = Math.max(...times);
-      const vals = points.map((p) => Number(p[key]) * 100);
-      const maxAbs = Math.max(1.0, ...vals.map((v) => Math.abs(v)));
-      const W = 920, H = 200, padL = 46, padR = 16, padT = 14, padB = 28;
-      const plotW = W - padL - padR, plotH = H - padT - padB;
-      const zeroY = padT + plotH / 2;
-      const scaleY = (plotH / 2 - 6) / maxAbs;
-
-      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Historical event timeline">`;
-      svg += `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#374151" stroke-dasharray="4 3" />`;
-      svg += `<text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="#9CA3AF" font-size="11">+${maxAbs.toFixed(0)}%</text>`;
-      svg += `<text x="${padL - 6}" y="${zeroY + 4}" text-anchor="end" fill="#9CA3AF" font-size="11">0%</text>`;
-      svg += `<text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" fill="#9CA3AF" font-size="11">-${maxAbs.toFixed(0)}%</text>`;
-
-      points.forEach((p, idx) => {
-        const ratio = tMax === tMin ? 0.5 : (times[idx] - tMin) / (tMax - tMin);
-        const cx = padL + ratio * plotW;
-        const cy = zeroY - vals[idx] * scaleY;
-        const color = p.cohort === "DISTRESSED" ? "#EAB308" : (p.market === "US" ? "#06B6D4" : "#14B8A6");
-        const isSel = p.event_id === state.selectedEventId;
-        svg += `<circle data-event-id="${p.event_id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? 6 : 4}" fill="${color}" stroke="${isSel ? '#F9FAFB' : 'none'}" stroke-width="2" style="cursor:pointer;"><title>${p.ticker} (${p.market}) ${p.event_anchor_utc.slice(0,10)} | T+${h}: ${fmtPct(p[key])}</title></circle>`;
-      });
-
-      const minLabel = new Date(tMin).toISOString().slice(0, 10);
-      const maxLabel = new Date(tMax).toISOString().slice(0, 10);
-      svg += `<text x="${padL}" y="${H - 8}" fill="#9CA3AF" font-size="11">${minLabel}</text>`;
-      svg += `<text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#9CA3AF" font-size="11">${maxLabel}</text>`;
-      svg += "</svg>";
-      container.innerHTML = svg;
-
-      container.querySelectorAll("circle[data-event-id]").forEach((node) => {
-        node.addEventListener("click", () => selectEvent(node.getAttribute("data-event-id")));
-      });
-    }
-
-    function renderKpisAndTable(payload) {
-      document.getElementById("kpiTotal").textContent = payload.total_events ?? 0;
-      const dq = payload.summary?.data_quality_breakdown || {};
-      const complete = dq.COMPLETE || 0;
-      const incomplete = (payload.total_events || 0) - complete;
-      document.getElementById("kpiDqSub").textContent = `${complete} COMPLETE / ${incomplete} PARTIAL`;
-      const dqBadge = document.getElementById("dqSummaryBadge");
-      dqBadge.textContent = `Complete: ${complete} | Partial/Incomplete: ${incomplete}`;
-      dqBadge.className = incomplete > 0 ? "badge warn" : "badge ok";
-
-      const hc = (payload.summary?.horizon_comparison || []).filter((r) => r.market === "ALL");
-      const isSec = state.benchmarkMode === "SECTOR";
-      [[1, "kpiT1", "kpiT1Sub"], [5, "kpiT5", "kpiT5Sub"], [30, "kpiT30", "kpiT30Sub"]].forEach(([h, valId, subId]) => {
-        const row = hc.find((r) => r.horizon_days === h) || {};
-        const car = isSec ? row.mean_sector_car : row.mean_market_car;
-        const bhar = isSec ? row.mean_sector_bhar : row.mean_market_bhar;
-        const nComp = isSec ? row.n_sector_complete : row.n_market_complete;
-        document.getElementById(valId).textContent = `${fmtPct(car)} / ${fmtPct(bhar)}`;
-        document.getElementById(subId).textContent = `${nComp || 0} complete / ${row.incomplete_count || 0} incomplete`;
-      });
-
-      const tbody = document.getElementById("eventsTbody");
-      const items = payload.items || [];
-      document.getElementById("tableCountBadge").textContent = `${payload.total_events || 0} matching events`;
-      document.getElementById("pageInfo").textContent = `Page ${payload.page} of ${payload.total_pages} (Showing ${items.length})`;
-      document.getElementById("btnPrevPage").disabled = payload.page <= 1;
-      document.getElementById("btnNextPage").disabled = payload.page >= payload.total_pages;
-
-      if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:20px;">No events matched the selected filters.</td></tr>';
-        return;
-      }
-
-      const pfx = isSec ? "sector" : "market";
-      tbody.innerHTML = items.map((ev) => {
-        const h1 = ev.horizons["1"] || {};
-        const h5 = ev.horizons["5"] || {};
-        const h30 = ev.horizons["30"] || {};
-        const v1 = h1[`${pfx}_car`], v5 = h5[`${pfx}_car`], v30 = h30[`${pfx}_car`], b30 = h30[`${pfx}_bhar`];
-        const stCls = ev.result_status === "COMPLETE" ? "ok" : "warn";
-        const selCls = ev.event_id === state.selectedEventId ? "selected" : "";
-        return `<tr class="${selCls}" data-event-id="${ev.event_id}">
-          <td>${ev.market}</td>
-          <td><strong>${ev.historical_ticker}</strong></td>
-          <td>${ev.company_name}</td>
-          <td>${ev.cohort}</td>
-          <td>${ev.filing_type}</td>
-          <td>${ev.event_anchor_utc.slice(0, 16).replace("T", " ")}</td>
-          <td class="num ${clsRet(v1)}">${fmtPct(v1)}</td>
-          <td class="num ${clsRet(v5)}">${fmtPct(v5)}</td>
-          <td class="num ${clsRet(v30)}">${fmtPct(v30)}</td>
-          <td class="num ${clsRet(b30)}">${fmtPct(b30)}</td>
-          <td><span class="badge ${stCls}">${ev.result_status}</span></td>
-        </tr>`;
-      }).join("");
-
-      tbody.querySelectorAll("tr[data-event-id]").forEach((tr) => {
-        tr.addEventListener("click", () => selectEvent(tr.getAttribute("data-event-id")));
-      });
-
-      if (!state.selectedEventId || !items.some((e) => e.event_id === state.selectedEventId)) {
-        selectEvent(items[0].event_id);
-      }
-    }
-
-    async function selectEvent(eventId) {
-      if (!eventId) return;
-      state.selectedEventId = eventId;
-      document.querySelectorAll("#eventsTbody tr").forEach((tr) => {
-        tr.classList.toggle("selected", tr.getAttribute("data-event-id") === eventId);
-      });
-      const badge = document.getElementById("detailStatusBadge");
-      const body = document.getElementById("eventDetailBody");
-      badge.textContent = "Loading...";
-      try {
-        const res = await fetch(`/api/event-studies/events/${encodeURIComponent(eventId)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const d = await res.json();
-        const h1 = d.horizons["1"] || {}, h5 = d.horizons["5"] || {}, h30 = d.horizons["30"] || {};
-        const repStatus = h30.result_status || h5.result_status || h1.result_status || "INCOMPLETE";
-        badge.textContent = repStatus;
-        badge.className = `badge ${repStatus === "COMPLETE" ? "ok" : "warn"}`;
-
-        const fmtH = (hObj) =>
-          `Mkt CAR ${fmtPct(hObj.market_car)} | BHAR ${fmtPct(hObj.market_bhar)} | Sec CAR ${fmtPct(hObj.sector_car)} | BHAR ${fmtPct(hObj.sector_bhar)} (AR ${fmtPct(hObj.market_adjusted_ar)})`;
-
-        body.innerHTML = [
-          ["Company Name", d.company_name],
-          ["Historical Ticker", d.historical_ticker],
-          ["Exchange", d.exchange],
-          ["Event Type", d.filing_type],
-          ["Publication Timestamp", d.source_published_at],
-          ["Timezone", d.source_timezone],
-          ["Exec Session UTC", d.next_exec_session_open_utc],
-          ["Broad Benchmark", d.benchmark_id],
-          ["Sector Benchmark", d.sector_benchmark_id || "None / Pre-Inception"],
-          ["T+1 Returns", fmtH(h1)],
-          ["T+5 Returns", fmtH(h5)],
-          ["T+30 Returns", fmtH(h30)],
-          ["Delisting Status", `${d.entity_status} (delisted_in_window=${d.delisted_in_window}, suspended=${d.suspended_in_window})`],
-          ["Corporate Actions", `${d.corporate_action_in_window ? "YES (" + (d.corporate_actions || []).length + ")" : "None in window"}`],
-          ["Data Provenance", `${d.provenance.source_provider} | ${d.provenance.source_record_id}`],
-          ["Calculation Version", `${d.calculation_version} @ ${d.calculated_at.slice(0, 19)}`],
-        ].map(([k, v]) => `<div class="detail-row"><span class="detail-k">${k}</span><span class="detail-v">${v}</span></div>`).join("");
-      } catch (err) {
-        badge.textContent = "Error";
-        badge.className = "badge err";
-        body.innerHTML = `<div style="color:var(--danger)">Failed to load event detail: ${err.message}</div>`;
-      }
-    }
-
-    async function loadAnalytics() {
-      showBanner("", "");
-      const params = new URLSearchParams({
-        market: state.market,
-        cohort: state.cohort,
-        page: String(state.page),
-        page_size: String(state.pageSize),
-      });
-      if (state.filingType && state.filingType !== "ALL") params.set("filing_type", state.filingType);
-      if (state.status && state.status !== "ALL") params.set("status", state.status);
-      if (state.search.trim()) params.set("search", state.search.trim());
-
-      try {
-        const res = await fetch(`/api/event-studies/analytics?${params.toString()}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const payload = await res.json();
-        state.lastPayload = payload;
-
-        syncFilterOptions(
-          document.getElementById("filterFilingType"),
-          payload.filters?.available_filing_types || [],
-          "All Event Types",
-          state.filingType
-        );
-        syncFilterOptions(
-          document.getElementById("filterStatus"),
-          payload.filters?.available_statuses || [],
-          "All Statuses",
-          state.status
-        );
-
-        const incompleteTotal = Object.entries(payload.summary?.data_quality_breakdown || {})
-          .filter(([k]) => k !== "COMPLETE")
-          .reduce((acc, [, v]) => acc + v, 0);
-        if (payload.total_events === 0) {
-          showBanner("warn", "Empty dataset for active filter criteria. Adjust Market, Cohort, Event Type, or Search.");
-        } else if (incompleteTotal > 0) {
-          showBanner("warn", `${incompleteTotal} of ${payload.total_events} filtered events contain incomplete/missing horizon observations (rendered as N/A, never imputed as zero).`);
-        }
-
-        renderKpisAndTable(payload);
-        renderDistributionChart(payload);
-        renderComparisonChart(payload);
-        renderTimeline(payload);
-      } catch (err) {
-        showBanner("err", `Analytics API error: ${err.message}`);
-      }
-    }
-
-    async function refreshHealth() {
-      try {
-        const res = await fetch("/health");
-        const data = await res.json();
-        const badge = document.getElementById("dbStatusBadge");
-        badge.textContent = data.database_connected ? "LIVE MARIADB" : "MARIADB DISCONNECTED";
-        badge.className = `badge ${data.database_connected ? "ok" : "err"}`;
-      } catch {
-        const badge = document.getElementById("dbStatusBadge");
-        badge.textContent = "API OFFLINE";
-        badge.className = "badge err";
-      }
-    }
-
-    async function queryUniverse() {
-      const raw = document.getElementById("asOfInput").value;
-      const asOfIso = raw ? new Date(raw + ":00Z").toISOString() : new Date().toISOString();
-      const mktParam = state.market !== "ALL" ? `&market=${state.market}` : "";
-      const tbody = document.getElementById("universeTbody");
-      try {
-        const res = await fetch(`/api/universe?as_of=${encodeURIComponent(asOfIso)}${mktParam}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        tbody.innerHTML = (data.members || []).map((m) =>
-          `<tr><td>${m.market}</td><td>${m.symbol}</td><td>${m.legal_name}</td><td>${m.listing_status}</td><td>${m.exchange}</td></tr>`
-        ).join("") || "<tr><td colspan='5'>No members valid at timestamp.</td></tr>";
-      } catch {
-        tbody.innerHTML = "<tr><td colspan='5'>Database unavailable.</td></tr>";
-      }
-    }
-
-    document.getElementById("btnMarketMode").addEventListener("click", () => {
-      state.benchmarkMode = "MARKET";
-      document.getElementById("btnMarketMode").classList.add("active");
-      document.getElementById("btnSectorMode").classList.remove("active");
-      if (state.lastPayload) {
-        renderKpisAndTable(state.lastPayload);
-        renderDistributionChart(state.lastPayload);
-        renderComparisonChart(state.lastPayload);
-        renderTimeline(state.lastPayload);
-      }
-    });
-
-    document.getElementById("btnSectorMode").addEventListener("click", () => {
-      state.benchmarkMode = "SECTOR";
-      document.getElementById("btnSectorMode").classList.add("active");
-      document.getElementById("btnMarketMode").classList.remove("active");
-      if (state.lastPayload) {
-        renderKpisAndTable(state.lastPayload);
-        renderDistributionChart(state.lastPayload);
-        renderComparisonChart(state.lastPayload);
-        renderTimeline(state.lastPayload);
-      }
-    });
-
-    document.getElementById("filterMarket").addEventListener("change", (e) => {
-      state.market = e.target.value;
-      state.page = 1;
-      loadAnalytics();
-      queryUniverse();
-    });
-    document.getElementById("filterCohort").addEventListener("change", (e) => {
-      state.cohort = e.target.value;
-      state.page = 1;
-      loadAnalytics();
-    });
-    document.getElementById("filterFilingType").addEventListener("change", (e) => {
-      state.filingType = e.target.value;
-      state.page = 1;
-      loadAnalytics();
-    });
-    document.getElementById("filterStatus").addEventListener("change", (e) => {
-      state.status = e.target.value;
-      state.page = 1;
-      loadAnalytics();
-    });
-    document.getElementById("filterDistHorizon").addEventListener("change", (e) => {
-      state.distHorizon = Number(e.target.value);
-      if (state.lastPayload) {
-        renderDistributionChart(state.lastPayload);
-        renderTimeline(state.lastPayload);
-      }
-    });
-
-    let searchTimer = null;
-    document.getElementById("filterSearch").addEventListener("input", (e) => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => {
-        state.search = e.target.value;
-        state.page = 1;
-        loadAnalytics();
-      }, 220);
-    });
-
-    document.getElementById("btnPrevPage").addEventListener("click", () => {
-      if (state.page > 1) {
-        state.page -= 1;
-        loadAnalytics();
-      }
-    });
-    document.getElementById("btnNextPage").addEventListener("click", () => {
-      if (state.lastPayload && state.page < state.lastPayload.total_pages) {
-        state.page += 1;
-        loadAnalytics();
-      }
-    });
-    document.getElementById("btnRefresh").addEventListener("click", () => {
-      refreshHealth();
-      loadAnalytics();
-      queryUniverse();
-      loadPhase2Overview();
-    });
-    document.getElementById("queryUniverseBtn").addEventListener("click", queryUniverse);
-
-    const tabs = [
-      ["tabBtnEventStudy", "tabEventStudy", null],
-      ["tabBtnForensics", "tabForensics", () => loadForensics()],
-      ["tabBtnMacro", "tabMacro", () => loadMacro()],
-      ["tabBtnPredictive", "tabPredictive", () => loadPredictive()],
-    ];
-    tabs.forEach(([btnId, paneId, loader]) => {
-      document.getElementById(btnId).addEventListener("click", () => {
-        tabs.forEach(([b, p]) => {
-          document.getElementById(b).classList.toggle("active", b === btnId);
-          document.getElementById(p).classList.toggle("active", p === paneId);
-        });
-        if (loader) loader();
-      });
-    });
-
-    async function loadPhase2Overview() {
-      try {
-        const res = await fetch("/api/phase2/overview");
-        if (!res.ok) return;
-        const d = await res.json();
-        document.getElementById("fKpiRules").textContent = d.forensics.rule_versions;
-        document.getElementById("fKpiTriggered").textContent = d.forensics.triggered_flags;
-        document.getElementById("fKpiIndet").textContent = d.forensics.indeterminate_flags;
-        document.getElementById("mKpiSeries").textContent = d.macro.factor_series;
-        document.getElementById("mKpiObs").textContent = d.macro.observations;
-        document.getElementById("mKpiExp").textContent = d.macro.exposure_intervals;
-        document.getElementById("mKpiSig").textContent = d.macro.significant_5pct_intervals;
-        document.getElementById("pKpiRuns").textContent = d.predictive.validation_runs;
-        document.getElementById("pKpiAudit").textContent = d.predictive.all_leakage_audits_passed ? "PASSED" : "PENDING / FAIL";
-      } catch {}
-    }
-
-    async function loadForensics() {
-      loadPhase2Overview();
-      const params = new URLSearchParams({
-        market: document.getElementById("fMarket").value,
-        page: "1",
-        page_size: "50",
-      });
-      const cat = document.getElementById("fCategory").value;
-      const sev = document.getElementById("fSeverity").value;
-      const st = document.getElementById("fDetStatus").value;
-      const q = document.getElementById("fSearch").value.trim();
-      if (cat) params.set("category", cat);
-      if (sev) params.set("severity", sev);
-      if (st) params.set("detection_status", st);
-      if (q) params.set("search", q);
-      const tbody = document.getElementById("forensicTbody");
-      try {
-        const res = await fetch(`/api/phase2/forensics?${params.toString()}`);
-        const d = await res.json();
-        document.getElementById("fCountBadge").textContent = `${d.total_flags} flags`;
-        const sevMap = (d.summary && d.summary.by_severity) || {};
-        document.getElementById("fKpiCritHigh").textContent = Number(sevMap.CRITICAL || 0) + Number(sevMap.HIGH || 0);
-        tbody.innerHTML = (d.items || []).map((f) =>
-          `<tr><td><strong>${f.ticker}</strong></td><td>${f.market}</td><td>${f.rule_id}</td><td>${f.category}</td>` +
-          `<td class="sev-${f.severity}">${f.severity}</td><td class="num">${f.score === null ? "N/A" : Number(f.score).toFixed(3)}</td>` +
-          `<td>${f.published_at_utc.slice(0, 16)}</td><td>${f.next_exec_session_open_utc.slice(0, 16)}</td>` +
-          `<td>${f.detection_status}</td><td>${f.evidence_summary}</td></tr>`
-        ).join("") || "<tr><td colspan='10'>No forensic flags match filter criteria.</td></tr>";
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan='10'>Error loading forensic flags: ${err.message}</td></tr>`;
-      }
-    }
-
-    async function loadMacro() {
-      loadPhase2Overview();
-      const params = new URLSearchParams({
-        market: document.getElementById("mMarket").value,
-        significant_only: document.getElementById("mSigOnly").value,
-        page: "1",
-        page_size: "60",
-      });
-      const factorId = document.getElementById("mFactor").value;
-      const win = document.getElementById("mWindow").value;
-      const q = document.getElementById("mSearch").value.trim();
-      if (factorId) params.set("factor_id", factorId);
-      if (win) params.set("window_sessions", win);
-      if (q) params.set("search", q);
-      const tbody = document.getElementById("macroTbody");
-      try {
-        const res = await fetch(`/api/phase2/macro?${params.toString()}`);
-        const d = await res.json();
-        const factorSelect = document.getElementById("mFactor");
-        if (factorSelect.options.length <= 1 && d.factors) {
-          d.factors.forEach((fac) => {
-            const opt = document.createElement("option");
-            opt.value = fac.factor_id;
-            opt.textContent = `${fac.factor_id} (${fac.market})`;
-            factorSelect.appendChild(opt);
-          });
-        }
-        document.getElementById("mCountBadge").textContent = `${d.total_exposures} rows`;
-        tbody.innerHTML = (d.items || []).map((r) =>
-          `<tr><td><strong>${r.ticker}</strong></td><td>${r.factor_id}</td><td class="num">${r.window_sessions}d</td>` +
-          `<td class="num">${r.sample_size}</td><td class="num">${r.rolling_corr === null ? "N/A" : Number(r.rolling_corr).toFixed(3)}</td>` +
-          `<td class="num">${r.rolling_beta === null ? "N/A" : Number(r.rolling_beta).toFixed(3)}</td>` +
-          `<td class="num">${r.t_statistic === null ? "N/A" : Number(r.t_statistic).toFixed(2)}</td>` +
-          `<td class="num ${r.is_significant_5pct ? "pos" : "na"}">${r.p_value === null ? "N/A" : Number(r.p_value).toFixed(4)}</td>` +
-          `<td class="num">${r.r_squared === null ? "N/A" : Number(r.r_squared).toFixed(3)}</td>` +
-          `<td>${r.valid_from.slice(0, 10)}</td><td>${r.valid_to.slice(0, 10)}</td></tr>`
-        ).join("") || "<tr><td colspan='11'>No macro exposure rows computed yet.</td></tr>";
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan='11'>Error loading macro exposures: ${err.message}</td></tr>`;
-      }
-    }
-
-    async function loadPredictive() {
-      loadPhase2Overview();
-      const runSel = document.getElementById("pRunSelect");
-      const runId = runSel.value;
-      const url = runId ? `/api/phase2/predictive?run_id=${encodeURIComponent(runId)}` : "/api/phase2/predictive";
-      const tbody = document.getElementById("predFoldsTbody");
-      try {
+      async function apiGet(url) {
         const res = await fetch(url);
-        const d = await res.json();
-        if (d.runs && runSel.options.length <= 1) {
-          runSel.innerHTML = d.runs.map((r) => `<option value="${r.run_id}">${r.run_name} (${r.model_family})</option>`).join("") || "<option value=''>No runs persisted</option>";
+        if (!res.ok) {
+          let detail = "HTTP " + res.status;
+          try {
+            const j = await res.json();
+            if (j && j.detail) detail = String(j.detail);
+          } catch (_) {}
+          throw new Error(detail);
         }
-        const sel = d.selected_run;
-        if (!sel) {
-          tbody.innerHTML = "<tr><td colspan='9'>No walk-forward validation runs persisted yet.</td></tr>";
+        return res.json();
+      }
+
+      function switchTab(tabKey) {
+        state.activeTab = tabKey;
+        const map = {
+          forensics: ["tabBtnForensics", "panelForensics"],
+          macro: ["tabBtnMacro", "panelMacro"],
+          predictive: ["tabBtnPredictive", "panelPredictive"],
+          entity: ["tabBtnEntityProfile", "panelEntityProfile"],
+          eventStudy: ["tabBtnEventStudy", "panelEventStudy"]
+        };
+        Object.keys(map).forEach((k) => {
+          const [btnId, panelId] = map[k];
+          el(btnId).classList.toggle("active", k === tabKey);
+          el(panelId).classList.toggle("active", k === tabKey);
+        });
+        if (tabKey === "macro" && !state.macroData) loadMacro();
+        if (tabKey === "predictive" && !state.predictiveData) loadPredictive();
+        if (tabKey === "entity" && !state.entityProfileLoaded) loadEntitiesAndProfile();
+        if (tabKey === "eventStudy" && !state.eventStudyLoaded) loadEventStudy();
+      }
+
+      document.querySelectorAll("nav.tabs .tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+      });
+
+      async function loadHealth() {
+        try {
+          const h = await apiGet("/health");
+          const ok = Boolean(h.database_connected);
+          el("dbStatusBadge").textContent = ok ? "MariaDB: Connected (UTC)" : "MariaDB: Disconnected";
+          el("dbStatusBadge").className = "badge " + (ok ? "badge-green" : "badge-red");
+          const ov = await apiGet("/api/phase2/overview");
+          const fTot = ov.forensics?.total_flags ?? 0;
+          const mExp = ov.macro?.exposure_intervals ?? 0;
+          el("dqSummaryBadge").textContent = "PiT Integrity: " + fTot + " flags / " + mExp + " macro intervals";
+          const clean = Boolean(ov.predictive?.all_leakage_audits_passed);
+          el("pLeakageBadge").textContent = clean ? "Audit: Leakage PASS" : "Audit: Review";
+          el("pLeakageBadge").className = "badge " + (clean ? "badge-green" : "badge-yellow");
+        } catch (err) {
+          el("dbStatusBadge").textContent = "DB Error: " + err.message;
+          el("dbStatusBadge").className = "badge badge-red";
+        }
+      }
+
+      const bucketLabels = {
+        auditor_resignation: "Auditor Resignation",
+        accounting_restatement: "Accounting Restatement",
+        form4_cluster_selling: "Form 4 Cluster Selling",
+        rpt_anomalies: "RPT Anomalies",
+        promoter_pledge_changes: "Promoter Pledge",
+        sebi_enforcement: "SEBI Enforcement",
+        sbc_dilution: "SBC Dilution",
+        other_governance: "Other Governance"
+      };
+
+      async function loadForensics() {
+        el("forensicTbody").innerHTML = '<tr><td colspan="6" class="loading-state">Loading forensic flags from MariaDB...</td></tr>';
+        const params = buildParams({
+          market: el("fMarket").value,
+          severity: el("fSeverity").value,
+          entity_id: el("fEntity").value,
+          search: el("fSearch").value,
+          page: state.fPage,
+          page_size: 25
+        });
+        const bucketFilter = el("fSignalBucket").value || state.fSignalBucket;
+        if (bucketFilter && !params.get("search")) {
+          const qHint = {
+            auditor_resignation: "AUDITOR",
+            accounting_restatement: "RESTATEMENT",
+            form4_cluster_selling: "FORM4",
+            rpt_anomalies: "RPT",
+            promoter_pledge_changes: "PLEDGE",
+            sebi_enforcement: "SEBI",
+            sbc_dilution: "SBC"
+          }[bucketFilter];
+          if (qHint) params.set("search", qHint);
+        }
+        try {
+          const data = await apiGet("/api/phase2/forensics?" + params.toString());
+          el("fKpiTotal").textContent = String(data.total_flags ?? 0);
+          el("fKpiCritical").textContent = String(data.summary?.by_severity?.CRITICAL ?? 0);
+          el("fKpiHigh").textContent = String(data.summary?.by_severity?.HIGH ?? 0);
+          el("fKpiUs").textContent = String(data.summary?.by_market?.US?.total ?? 0);
+          el("fKpiIn").textContent = String(data.summary?.by_market?.IN?.total ?? 0);
+          el("fTableCount").textContent = (data.total_flags ?? 0) + " flags";
+          el("fPageInfo").textContent = "Page " + data.page + " of " + data.total_pages + " (" + data.total_flags + " total)";
+          el("fBtnPrev").disabled = data.page <= 1;
+          el("fBtnNext").disabled = data.page >= data.total_pages;
+
+          const curEntity = el("fEntity").value;
+          if (el("fEntity").options.length <= 1 && Array.isArray(data.entities)) {
+            el("fEntity").innerHTML = '<option value="">All Flagged Entities</option>' +
+              data.entities.map((ent) => '<option value="' + esc(ent.entity_id) + '">' + esc(ent.ticker + " — " + ent.legal_name + " (" + ent.market + ")") + "</option>").join("");
+            if (curEntity) el("fEntity").value = curEntity;
+          }
+
+          renderForensicBuckets(data.summary?.signal_buckets || {});
+          renderUsInChart(data.summary?.by_market || {});
+          renderForensicTimeline(data.items || []);
+
+          if (!data.items || data.items.length === 0) {
+            el("forensicTbody").innerHTML = '<tr><td colspan="6" class="empty-state">No forensic flags match the current filters.</td></tr>';
+            return;
+          }
+          el("forensicTbody").innerHTML = data.items.map((f) => {
+            const mText = f.metric_value === null || f.metric_value === undefined
+              ? '<span class="na-val">N/A</span>'
+              : esc(Number(f.metric_value).toFixed(3)) + (f.metric_unit ? " " + esc(f.metric_unit) : "");
+            const tText = f.threshold_value === null || f.threshold_value === undefined
+              ? '<span class="na-val">N/A</span>'
+              : esc(Number(f.threshold_value).toFixed(3));
+            const selectedCls = state.selectedFlagId === f.flag_id ? " selected" : "";
+            return '<tr class="clickable' + selectedCls + '" data-flag-id="' + esc(f.flag_id) + '">' +
+              '<td class="mono">' + fmtTs(f.next_exec_session_open_utc) + '<div style="font-size:10px;color:var(--text-muted)">Pub: ' + fmtTs(f.published_at_utc) + "</div></td>" +
+              "<td><strong>" + esc(f.historical_ticker) + "</strong><div style=\"font-size:11px;color:var(--text-secondary)\">" + esc(f.legal_name) + "</div></td>" +
+              "<td>" + esc(f.market) + " / " + esc(f.exchange) + "</td>" +
+              "<td><strong>" + esc(f.flag_type) + '</strong><div style="font-size:10px;color:var(--cyan)">' + esc(f.rule_id) + " (" + esc(f.rule_version) + ")</div></td>" +
+              "<td>" + sevBadge(f.severity) + "</td>" +
+              '<td class="mono">' + mText + ' <span style="color:var(--text-muted)">/ thr ' + tText + "</span></td>" +
+            "</tr>";
+          }).join("");
+
+          el("forensicTbody").querySelectorAll("tr[data-flag-id]").forEach((tr) => {
+            tr.addEventListener("click", () => openForensicDetail(tr.getAttribute("data-flag-id")));
+          });
+
+          if (!state.selectedFlagId && data.items.length > 0) {
+            openForensicDetail(data.items[0].flag_id);
+          }
+        } catch (err) {
+          el("forensicTbody").innerHTML = '<tr><td colspan="6" class="error-state">Failed loading forensics: ' + esc(err.message) + "</td></tr>";
+        }
+      }
+
+      function renderForensicBuckets(buckets) {
+        const order = [
+          "auditor_resignation",
+          "accounting_restatement",
+          "form4_cluster_selling",
+          "rpt_anomalies",
+          "promoter_pledge_changes",
+          "sebi_enforcement",
+          "sbc_dilution"
+        ];
+        const active = el("fSignalBucket").value || state.fSignalBucket;
+        el("fSignalBuckets").innerHTML = order.map((key) => {
+          const count = buckets[key] ?? 0;
+          return '<button type="button" class="bucket-card' + (active === key ? " active" : "") + '" data-bucket="' + key + '">' +
+            '<div class="bucket-name">' + esc(bucketLabels[key] || key) + "</div>" +
+            '<div class="bucket-count">' + esc(count) + "</div>" +
+          "</button>";
+        }).join("");
+        el("fSignalBuckets").querySelectorAll("button[data-bucket]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const bk = b.getAttribute("data-bucket");
+            const next = el("fSignalBucket").value === bk ? "" : bk;
+            el("fSignalBucket").value = next;
+            state.fSignalBucket = next;
+            state.fPage = 1;
+            loadForensics();
+          });
+        });
+      }
+
+      function renderUsInChart(byMarket) {
+        const tiers = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+        const us = byMarket.US || { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+        const ind = byMarket.IN || { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+        const maxVal = Math.max(1, ...tiers.flatMap((t) => [us[t] || 0, ind[t] || 0]));
+        const W = 520, H = 220, padL = 42, padB = 34, padT = 22, bw = 24;
+        const chartH = H - padB - padT;
+        const groupW = (W - padL - 20) / tiers.length;
+        let svg = '<svg viewBox="0 0 ' + W + " " + H + '">';
+        tiers.forEach((tier, idx) => {
+          const gx = padL + idx * groupW + groupW * 0.2;
+          const uVal = us[tier] || 0;
+          const iVal = ind[tier] || 0;
+          const uH = (uVal / maxVal) * chartH;
+          const iH = (iVal / maxVal) * chartH;
+          svg += '<rect x="' + gx + '" y="' + (H - padB - uH) + '" width="' + bw + '" height="' + uH + '" fill="#06B6D4" rx="3"></rect>';
+          svg += '<text x="' + (gx + bw / 2) + '" y="' + (H - padB - uH - 4) + '" fill="#06B6D4" font-size="10" text-anchor="middle">' + uVal + "</text>";
+          svg += '<rect x="' + (gx + bw + 6) + '" y="' + (H - padB - iH) + '" width="' + bw + '" height="' + iH + '" fill="#14B8A6" rx="3"></rect>';
+          svg += '<text x="' + (gx + bw + 6 + bw / 2) + '" y="' + (H - padB - iH - 4) + '" fill="#14B8A6" font-size="10" text-anchor="middle">' + iVal + "</text>";
+          svg += '<text x="' + (gx + bw + 3) + '" y="' + (H - 12) + '" fill="#94A3B8" font-size="10" text-anchor="middle">' + tier + "</text>";
+        });
+        svg += '<rect x="' + (W - 140) + '" y="6" width="10" height="10" fill="#06B6D4"></rect><text x="' + (W - 126) + '" y="15" fill="#CBD5E1" font-size="10">US</text>';
+        svg += '<rect x="' + (W - 90) + '" y="6" width="10" height="10" fill="#14B8A6"></rect><text x="' + (W - 76) + '" y="15" fill="#CBD5E1" font-size="10">India</text>';
+        svg += "</svg>";
+        el("fUsInChart").innerHTML = svg;
+      }
+
+      function renderForensicTimeline(items) {
+        if (!items || items.length === 0) {
+          el("fEntityTimeline").innerHTML = '<div class="empty-state">No timeline observations for current selection.</div>';
           return;
         }
-        document.getElementById("pAuditBadge").textContent = sel.leakage_audit_passed ? "LEAKAGE AUDIT PASSED" : "LEAKAGE AUDIT FAILED";
-        document.getElementById("pAuditBadge").className = `badge ${sel.leakage_audit_passed ? "ok" : "err"}`;
-        document.getElementById("pKpiPurge").textContent = `${sel.purge_sessions}d + ${sel.embargo_sessions}d`;
-        const om = sel.overall_metrics || {};
-        if (sel.model_family === "OLS_LINEAR") {
-          document.getElementById("pKpiMetric").textContent = om.rmse !== undefined && om.rmse !== null ? Number(om.rmse).toFixed(4) : "N/A";
-          document.getElementById("pKpiMetricSub").textContent = `OOS R2=${om.r2_oos !== null && om.r2_oos !== undefined ? Number(om.r2_oos).toFixed(4) : "N/A"} | IC=${om.spearman_ic !== null && om.spearman_ic !== undefined ? Number(om.spearman_ic).toFixed(3) : "N/A"}`;
-        } else {
-          document.getElementById("pKpiMetric").textContent = om.auroc !== undefined && om.auroc !== null ? Number(om.auroc).toFixed(3) : "N/A";
-          document.getElementById("pKpiMetricSub").textContent = `AUROC | Acc=${om.accuracy !== null && om.accuracy !== undefined ? Number(om.accuracy).toFixed(3) : "N/A"} | Brier=${om.brier_score !== null && om.brier_score !== undefined ? Number(om.brier_score).toFixed(3) : "N/A"}`;
-        }
-        tbody.innerHTML = (sel.folds || []).map((f) =>
-          `<tr><td>Fold ${f.fold_index}</td><td>${f.train_end_utc.slice(0, 10)}</td><td>${f.test_start_utc.slice(0, 10)}</td>` +
-          `<td>${f.test_end_utc.slice(0, 10)}</td><td class="num">${f.n_train_raw}</td><td class="num">${f.n_purged}</td>` +
-          `<td class="num">${f.n_train_effective}</td><td class="num">${f.n_test}</td>` +
-          `<td>${Object.entries(f.metrics || {}).map(([k, v]) => `${k}=${v === null ? "N/A" : Number(v).toFixed(3)}`).join(", ")}</td></tr>`
-        ).join("") || "<tr><td colspan='9'>No folds recorded.</td></tr>";
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan='9'>Error loading validation runs: ${err.message}</td></tr>`;
+        const pts = items.slice().sort((a, b) => new Date(a.next_exec_session_open_utc) - new Date(b.next_exec_session_open_utc));
+        const times = pts.map((p) => new Date(p.next_exec_session_open_utc).getTime());
+        const minT = Math.min(...times);
+        const maxT = Math.max(...times);
+        const span = Math.max(1, maxT - minT);
+        const W = 520, H = 220, padL = 44, padR = 20, padT = 22, padB = 34;
+        const sevColor = { CRITICAL: "#EF4444", HIGH: "#F97316", MEDIUM: "#EAB308", LOW: "#14B8A6" };
+        let svg = '<svg viewBox="0 0 ' + W + " " + H + '">';
+        svg += '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="#334155" stroke-width="1"/>';
+        pts.forEach((p, i) => {
+          const t = new Date(p.next_exec_session_open_utc).getTime();
+          const cx = padL + ((t - minT) / span) * (W - padL - padR);
+          const score = Math.max(5, Math.min(100, Number(p.severity_score || 50)));
+          const cy = H - padB - (score / 100) * (H - padT - padB);
+          const col = sevColor[p.severity] || "#06B6D4";
+          svg += '<circle class="f-tl-dot" data-flag-id="' + esc(p.flag_id) + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="6" fill="' + col + '" fill-opacity="0.85" stroke="#0B0F17" stroke-width="1.5" style="cursor:pointer">' +
+            "<title>" + esc(p.historical_ticker + " | " + p.flag_type + " | " + p.severity + " | " + String(p.next_exec_session_open_utc).slice(0, 10)) + "</title></circle>";
+          if (i === 0 || i === pts.length - 1) {
+            svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" fill="#94A3B8" font-size="9" text-anchor="middle">' + esc(String(p.next_exec_session_open_utc).slice(0, 10)) + "</text>";
+          }
+        });
+        svg += '<text x="8" y="34" fill="#94A3B8" font-size="9">100</text><text x="12" y="' + (H - padB) + '" fill="#94A3B8" font-size="9">0</text>';
+        svg += "</svg>";
+        el("fEntityTimeline").innerHTML = svg;
+        el("fEntityTimeline").querySelectorAll(".f-tl-dot").forEach((dot) => {
+          dot.addEventListener("click", () => openForensicDetail(dot.getAttribute("data-flag-id")));
+        });
       }
-    }
 
-    ["fMarket", "fCategory", "fSeverity", "fDetStatus"].forEach((id) =>
-      document.getElementById(id).addEventListener("change", loadForensics)
-    );
-    document.getElementById("fSearch").addEventListener("input", loadForensics);
-    ["mMarket", "mFactor", "mWindow", "mSigOnly"].forEach((id) =>
-      document.getElementById(id).addEventListener("change", loadMacro)
-    );
-    document.getElementById("mSearch").addEventListener("input", loadMacro);
-    document.getElementById("pRunSelect").addEventListener("change", loadPredictive);
+      async function openForensicDetail(flagId) {
+        if (!flagId) return;
+        state.selectedFlagId = flagId;
+        el("fEvidenceDetail").innerHTML = '<div class="loading-state">Loading forensic evidence trace...</div>';
+        try {
+          const d = await apiGet("/api/phase2/forensics/" + encodeURIComponent(flagId));
+          const mVal = d.metric_value === null || d.metric_value === undefined ? "N/A" : Number(d.metric_value).toFixed(4) + (d.metric_unit ? " " + d.metric_unit : "");
+          const tVal = d.threshold_value === null || d.threshold_value === undefined ? "N/A" : Number(d.threshold_value).toFixed(4);
+          const srcLink = d.source_url && /^https?:\/\//i.test(d.source_url)
+            ? '<a href="' + esc(d.source_url) + '" target="_blank" rel="noopener noreferrer">' + esc(d.source_ref || d.source_record_id) + "</a>"
+            : esc(d.source_ref || d.source_record_id);
+          el("fEvidenceDetail").innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">' +
+              '<div><strong>' + esc(d.legal_name) + '</strong> <span class="badge badge-cyan">' + esc(d.historical_ticker) + "</span></div>" +
+              sevBadge(d.severity) +
+            "</div>" +
+            '<div class="detail-kv">' +
+              '<div class="detail-k">Exchange / Mkt</div><div class="detail-v">' + esc(d.exchange + " (" + d.market + ")") + "</div>" +
+              '<div class="detail-k">Flag Type</div><div class="detail-v mono">' + esc(d.flag_type) + "</div>" +
+              '<div class="detail-k">Rule Version</div><div class="detail-v mono">' + esc(d.rule_id + " @ " + d.rule_version) + "</div>" +
+              '<div class="detail-k">Metric Value</div><div class="detail-v mono">' + esc(mVal) + "</div>" +
+              '<div class="detail-k">Threshold</div><div class="detail-v mono">' + esc(tVal) + "</div>" +
+              '<div class="detail-k">Publication (UTC)</div><div class="detail-v mono">' + fmtTs(d.published_at_utc) + ' <span style="color:var(--text-muted)">(' + esc(d.source_timezone) + ")</span></div>" +
+              '<div class="detail-k">Next Exec (UTC)</div><div class="detail-v mono">' + fmtTs(d.next_exec_session_open_utc) + "</div>" +
+              '<div class="detail-k">Source Document</div><div class="detail-v">' + esc(d.source_provider) + " &mdash; " + srcLink + "</div>" +
+              '<div class="detail-k">Explanation</div><div class="detail-v">' + esc(d.evidence_summary) + "</div>" +
+            "</div>" +
+            '<div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">' +
+              '<span style="font-size:11px;font-weight:600;color:var(--text-secondary);">ORIGINAL EVIDENCE JSON</span>' +
+              '<button id="btnJumpEntityProfile" type="button" class="btn">Open Entity Profile</button>' +
+            "</div>" +
+            '<pre class="json-box">' + esc(JSON.stringify(d.evidence_json || {}, null, 2)) + "</pre>" +
+            '<div style="margin-top:8px;font-size:11px;color:#FDE68A;">' + esc(d.disclaimer) + "</div>";
 
-    refreshHealth();
-    loadAnalytics();
-    queryUniverse();
-    loadPhase2Overview();
+          el("btnJumpEntityProfile").addEventListener("click", () => {
+            switchTab("entity");
+            if (el("eSelect")) {
+              el("eSelect").value = d.entity_id;
+              loadEntityProfileById(d.entity_id);
+            }
+          });
+        } catch (err) {
+          el("fEvidenceDetail").innerHTML = '<div class="error-state">Failed loading flag detail: ' + esc(err.message) + "</div>";
+        }
+      }
+
+      async function loadMacro() {
+        el("macroTbody").innerHTML = '<tr><td colspan="11" class="loading-state">Loading macro exposure matrix from MariaDB...</td></tr>';
+        const asOfVal = el("mAsOfDate").value
+          ? el("mAsOfDate").value + "T23:59:59Z"
+          : el("mAsOfSelect").value;
+        const params = buildParams({
+          market: el("mMarket").value,
+          factor_id: el("mFactor").value,
+          entity_id: el("mEntity").value,
+          window_sessions: el("mWindow").value,
+          significant_only: el("mSigOnly").checked ? "true" : "false",
+          search: el("mSearch").value,
+          as_of: asOfVal,
+          page: state.mPage,
+          page_size: 40
+        });
+
+        try {
+          const data = await apiGet("/api/phase2/macro?" + params.toString());
+          state.macroData = data;
+          const cutoffTxt = data.as_of_utc ? String(data.as_of_utc).slice(0, 19).replace("T", " ") + " UTC" : "Latest";
+          el("mCutoffBadge").textContent = "As-Of: " + cutoffTxt;
+          el("mMatrixCutoffLabel").textContent = "Cutoff: " + cutoffTxt;
+          el("mTotalBadge").textContent = (data.total_exposures ?? 0) + " rows";
+          el("mPageInfo").textContent = "Page " + data.page + " of " + data.total_pages;
+          el("mBtnPrev").disabled = data.page <= 1;
+          el("mBtnNext").disabled = data.page >= data.total_pages;
+
+          if (el("mEntity").options.length <= 1 && Array.isArray(data.entities)) {
+            el("mEntity").innerHTML = '<option value="">All Entities</option>' +
+              data.entities.map((ent) => '<option value="' + esc(ent.entity_id) + '">' + esc(ent.ticker + " — " + ent.legal_name + " (" + ent.market + ")") + "</option>").join("");
+          }
+          if (el("mFactor").options.length <= 1 && Array.isArray(data.factors)) {
+            el("mFactor").innerHTML = '<option value="">All Macro Factors</option>' +
+              data.factors.map((f) => '<option value="' + esc(f.factor_id) + '">' + esc(f.factor_id + " — " + f.name) + "</option>").join("");
+          }
+          const prevAsOf = el("mAsOfSelect").value;
+          if (el("mAsOfSelect").options.length <= 1 && Array.isArray(data.available_as_of_dates)) {
+            el("mAsOfSelect").innerHTML = '<option value="">Latest Verified Cutoff</option>' +
+              data.available_as_of_dates.map((d) => '<option value="' + esc(d) + '">' + esc(String(d).slice(0, 19).replace("T", " ")) + " UTC</option>").join("");
+            if (prevAsOf) el("mAsOfSelect").value = prevAsOf;
+          }
+
+          renderMacroMatrix(data.correlation_matrix || { entities: [], factors: [], cells: [] });
+
+          if (!data.items || data.items.length === 0) {
+            el("macroTbody").innerHTML = '<tr><td colspan="11" class="empty-state">No macro rolling exposures match the selected filters and As-Of cutoff.</td></tr>';
+          } else {
+            el("macroTbody").innerHTML = data.items.map((r) => {
+              const pVal = r.newey_west_p !== null && r.newey_west_p !== undefined ? r.newey_west_p : r.p_value;
+              const expSign = r.expected_sign === null || r.expected_sign === undefined
+                ? '<span class="na-val">N/A</span>'
+                : (Number(r.expected_sign) > 0 ? '<span class="pos">+1</span>' : (Number(r.expected_sign) < 0 ? '<span class="neg">-1</span>' : "0"));
+              return "<tr>" +
+                "<td><strong>" + esc(r.ticker) + '</strong> <span style="color:var(--text-muted)">(' + esc(r.market) + ')</span><div style="font-size:10px;color:var(--text-secondary)">' + esc(r.legal_name) + "</div></td>" +
+                '<td class="mono">' + esc(r.factor_id) + '<div style="font-size:10px;color:var(--text-muted)">' + esc(r.window_sessions) + "d</div></td>" +
+                '<td class="mono">' + expSign + "</td>" +
+                '<td class="mono">' + fmtRawPct(r.revenue_share_pct, 1) + "</td>" +
+                '<td class="mono">' + fmtNum(r.rolling_corr_60, 3) + "</td>" +
+                '<td class="mono">' + fmtNum(r.rolling_corr_252, 3) + "</td>" +
+                '<td class="mono">' + fmtNum(r.rolling_beta, 3) + "</td>" +
+                '<td class="mono">' + fmtNum(pVal, 4) + "</td>" +
+                '<td class="mono">' + (r.sample_size ?? '<span class="na-val">N/A</span>') + "</td>" +
+                "<td>" + statusBadge(r.hypothesis_status) + "</td>" +
+                '<td class="mono">' + fmtTs(r.as_of_utc) + "</td>" +
+              "</tr>";
+            }).join("");
+          }
+
+          renderMacroHistory(data.hypotheses || [], data.history || []);
+        } catch (err) {
+          el("macroTbody").innerHTML = '<tr><td colspan="11" class="error-state">Failed loading macro exposures: ' + esc(err.message) + "</td></tr>";
+        }
+      }
+
+      function renderMacroMatrix(matrix) {
+        const ents = matrix.entities || [];
+        const facs = matrix.factors || [];
+        const cells = matrix.cells || [];
+        if (ents.length === 0 || facs.length === 0) {
+          el("mCorrMatrix").innerHTML = '<div class="empty-state">No entity &times; factor pairs available at this historical cutoff.</div>';
+          return;
+        }
+        const lookup = {};
+        cells.forEach((c) => {
+          lookup[c.entity_id + "::" + c.factor_id] = c;
+        });
+        let html = '<table class="matrix-table"><thead><tr><th>Entity</th>' +
+          facs.map((f) => '<th class="mono">' + esc(f) + "</th>").join("") +
+          "</tr></thead><tbody>";
+        ents.forEach((ent) => {
+          html += "<tr><td>" + esc(ent.ticker) + ' <span style="color:var(--text-muted)">(' + esc(ent.market) + ")</span></td>";
+          facs.forEach((fac) => {
+            const c = lookup[ent.entity_id + "::" + fac];
+            if (!c || c.corr === null || c.corr === undefined) {
+              html += '<td class="na-val">N/A</td>';
+            } else {
+              const v = Number(c.corr);
+              const alpha = Math.min(0.45, Math.abs(v) * 0.55).toFixed(2);
+              const bg = v >= 0 ? "rgba(20,184,166," + alpha + ")" : "rgba(239,68,68," + alpha + ")";
+              html += '<td class="matrix-cell" data-entity="' + esc(ent.entity_id) + '" data-factor="' + esc(fac) + '" style="background:' + bg + ';" title="Beta: ' + (c.beta !== null ? Number(c.beta).toFixed(3) : "N/A") + ' | Status: ' + esc(c.hypothesis_status) + '">' + v.toFixed(2) + "</td>";
+            }
+          });
+          html += "</tr>";
+        });
+        html += "</tbody></table>";
+        el("mCorrMatrix").innerHTML = html;
+        el("mCorrMatrix").querySelectorAll(".matrix-cell").forEach((cell) => {
+          cell.addEventListener("click", () => {
+            el("mEntity").value = cell.getAttribute("data-entity");
+            el("mFactor").value = cell.getAttribute("data-factor");
+            state.mPage = 1;
+            loadMacro();
+          });
+        });
+      }
+
+      function renderMacroHistory(hyps, hist) {
+        const rows = [];
+        hyps.forEach((h) => {
+          const signTxt = h.expected_sign > 0 ? "+1" : (h.expected_sign < 0 ? "-1" : "0");
+          rows.push("<tr>" +
+            "<td><strong>" + esc(h.ticker) + "</strong> / " + esc(h.factor_code) + "</td>" +
+            "<td>" + esc(h.exposure_category) + "</td>" +
+            '<td class="mono">' + signTxt + "</td>" +
+            '<td class="mono">' + fmtRawPct(h.revenue_share_pct, 1) + "</td>" +
+            "<td>" + statusBadge(h.hypothesis_status) + "</td>" +
+            '<td class="mono">' + fmtTs(h.valid_from) + "</td>" +
+            '<td class="mono">' + (String(h.valid_to).startsWith("9999") ? "OPEN_ENDED" : fmtTs(h.valid_to)) + "</td>" +
+            "<td>" + esc(h.evidence_source_ref) + "</td>" +
+          "</tr>");
+        });
+        hist.forEach((hr) => {
+          rows.push("<tr>" +
+            "<td>Rolling Snapshot / " + esc(hr.factor_id) + "</td>" +
+            "<td>" + esc(hr.window_sessions) + "d window</td>" +
+            '<td class="mono">Corr60: ' + fmtNum(hr.rolling_corr_60, 3) + "</td>" +
+            '<td class="mono">Beta: ' + fmtNum(hr.rolling_beta, 3) + "</td>" +
+            "<td>" + statusBadge(hr.hypothesis_status) + "</td>" +
+            '<td class="mono">' + fmtTs(hr.valid_from) + "</td>" +
+            '<td class="mono">' + fmtTs(hr.valid_to) + "</td>" +
+            '<td class="mono">' + esc(hr.calculation_version) + "</td>" +
+          "</tr>");
+        });
+        el("mHistoryTbody").innerHTML = rows.length
+          ? rows.join("")
+          : '<tr><td colspan="8" class="empty-state">No historical exposure intervals match this cutoff.</td></tr>';
+      }
+
+      async function loadPredictive() {
+        el("pSuiteTbody").innerHTML = '<tr><td colspan="11" class="loading-state">Loading walk-forward experiments from MariaDB...</td></tr>';
+        try {
+          const data = await apiGet("/api/phase2/predictive");
+          state.predictiveData = data;
+          const exps = data.step3_experiments || [];
+          el("pExpCountBadge").textContent = exps.length + " persisted runs";
+          const allPassed = exps.length > 0 && exps.every((e) => e.leakage_audit_passed);
+          el("pLeakageBadge").textContent = allPassed ? "Leakage Audit: PASS (" + exps.length + " runs)" : "Leakage Audit: CHECK";
+          el("pLeakageBadge").className = "badge " + (allPassed ? "badge-green" : "badge-yellow");
+          el("pAuditBadge").textContent = allPassed ? "Purge & Embargo Audit: ALL PASSED" : "Purge & Embargo Audit: Review";
+          el("pAuditBadge").className = "badge " + (allPassed ? "badge-green" : "badge-yellow");
+
+          if (exps.length === 0) {
+            el("pSuiteTbody").innerHTML = '<tr><td colspan="11" class="empty-state">No Step 3 walk-forward validation runs stored yet.</td></tr>';
+            el("predFoldsTbody").innerHTML = '<tr><td colspan="9" class="empty-state">No fold records found.</td></tr>';
+            return;
+          }
+
+          el("pSuiteTbody").innerHTML = exps.map((e) => {
+            const agg = e.aggregate_metrics || {};
+            const cov = agg.sample_count ?? agg.n_test_total;
+            const spread = agg.flagged_vs_unflagged_car_spread ?? agg.flagged_vs_unflagged_spread;
+            const tStat = agg.spread_clustered_t_statistic ?? agg.spread_t_statistic ?? agg.spread_t_stat;
+            const r2 = agg.r2_oos ?? agg.oos_r2;
+            const se = agg.mean_t5_car_clustered_se;
+            const isLogit = String(e.model_type || "").toUpperCase().includes("LOGIT");
+            let ciTxt = '<span class="na-val">N/A</span>';
+            if (agg.mean_t5_car_ci_low !== null && agg.mean_t5_car_ci_low !== undefined && agg.mean_t5_car_ci_high !== null && agg.mean_t5_car_ci_high !== undefined) {
+              ciTxt = "[" + (Number(agg.mean_t5_car_ci_low) * 100).toFixed(2) + "%, " + (Number(agg.mean_t5_car_ci_high) * 100).toFixed(2) + "%]";
+            } else if (!isLogit && agg.mean_t5_car !== null && agg.mean_t5_car !== undefined && se !== null && se !== undefined) {
+              const lo = (Number(agg.mean_t5_car) - 1.96 * Number(se)) * 100;
+              const hi = (Number(agg.mean_t5_car) + 1.96 * Number(se)) * 100;
+              ciTxt = "[" + lo.toFixed(2) + "%, " + hi.toFixed(2) + "%]";
+            }
+            const carOrBase = isLogit
+              ? (agg.mean_t5_car !== null && agg.mean_t5_car !== undefined ? '<span class="mono">Base ' + (Number(agg.mean_t5_car) * 100).toFixed(1) + "%</span>" : '<span class="na-val">N/A</span>')
+              : fmtPct(agg.mean_t5_car, 2);
+            return '<tr class="clickable" data-exp-id="' + esc(e.run_id) + '">' +
+              '<td class="mono"><strong>' + esc(e.experiment_code) + "</strong></td>" +
+              "<td>" + esc(e.model_type) + "</td>" +
+              '<td class="mono">' + (cov ?? '<span class="na-val">N/A</span>') + " (" + (agg.n_folds ?? 0) + " folds)</td>" +
+              '<td class="mono">' + fmtNum(agg.spearman_rank_ic, 4) + "</td>" +
+              '<td class="mono">' + (agg.directional_hit_rate !== null && agg.directional_hit_rate !== undefined ? (Number(agg.directional_hit_rate) * 100).toFixed(1) + "%" : '<span class="na-val">N/A</span>') + "</td>" +
+              '<td class="mono">' + carOrBase + "</td>" +
+              '<td class="mono">' + fmtPct(spread, 3) + "</td>" +
+              '<td class="mono">' + fmtNum(tStat, 2) + "</td>" +
+              '<td class="mono">' + fmtNum(r2, 4) + "</td>" +
+              '<td class="mono">' + ciTxt + "</td>" +
+              "<td>" + statusBadge(e.leakage_audit_passed ? "PASS" : "FAIL") + "</td>" +
+            "</tr>";
+          }).join("");
+
+          el("pRunSelect").innerHTML = exps.map((e, idx) =>
+            '<option value="' + esc(e.run_id) + '"' + (idx === 0 ? " selected" : "") + ">" + esc(e.experiment_code + " (" + e.model_type + ")") + "</option>"
+          ).join("");
+
+          const defaultExp = exps.find((x) => x.experiment_code === "MODEL_5") || exps[0];
+          el("pRunSelect").value = defaultExp.run_id;
+          renderSelectedExperiment(defaultExp);
+          renderCarComparisonChart(exps);
+
+          el("pSuiteTbody").querySelectorAll("tr[data-exp-id]").forEach((tr) => {
+            tr.addEventListener("click", () => {
+              const found = exps.find((x) => x.run_id === tr.getAttribute("data-exp-id"));
+              if (found) {
+                el("pRunSelect").value = found.run_id;
+                renderSelectedExperiment(found);
+              }
+            });
+          });
+          el("pRunSelect").onchange = () => {
+            const found = exps.find((x) => x.run_id === el("pRunSelect").value);
+            if (found) renderSelectedExperiment(found);
+          };
+        } catch (err) {
+          el("pSuiteTbody").innerHTML = '<tr><td colspan="11" class="error-state">Failed loading predictive validation: ' + esc(err.message) + "</td></tr>";
+        }
+      }
+
+      function renderSelectedExperiment(exp) {
+        const folds = exp.folds || [];
+        el("pRunMetaBadge").textContent = exp.experiment_code + " | Embargo: " + exp.embargo_sessions + " sessions";
+        el("predFoldsTbody").innerHTML = folds.length === 0
+          ? '<tr><td colspan="9" class="empty-state">No fold observations stored for this run.</td></tr>'
+          : folds.map((f) => {
+              const m = f.metrics || {};
+              return "<tr>" +
+                '<td class="mono">Fold ' + f.fold_index + "</td>" +
+                '<td class="mono">' + String(f.train_start_utc).slice(0, 10) + " &rarr; " + String(f.train_end_utc).slice(0, 10) + " (" + f.n_train_effective + ")</td>" +
+                '<td class="mono">' + f.n_purged + " / " + f.n_embargoed + "</td>" +
+                '<td class="mono">' + String(f.test_start_utc).slice(0, 10) + " &rarr; " + String(f.test_end_utc).slice(0, 10) + "</td>" +
+                '<td class="mono">' + f.n_test + " (+" + f.n_positive + " / -" + f.n_negative + ")</td>" +
+                '<td class="mono">' + fmtNum(m.spearman_rank_ic, 4) + "</td>" +
+                '<td class="mono">' + (m.directional_hit_rate !== null && m.directional_hit_rate !== undefined ? (Number(m.directional_hit_rate) * 100).toFixed(1) + "%" : '<span class="na-val">N/A</span>') + "</td>" +
+                '<td class="mono">' + fmtNum(m.r2_oos ?? m.oos_r2, 4) + "</td>" +
+                '<td class="mono">' + fmtPct(m.flagged_vs_unflagged_car_spread ?? m.flagged_vs_unflagged_spread, 3) + "</td>" +
+              "</tr>";
+            }).join("");
+
+        const W = 520, H = 220, padL = 42, padB = 34, padT = 24;
+        const ics = folds.map((f) => f.metrics?.spearman_rank_ic ?? null);
+        const maxAbs = Math.max(0.15, ...ics.map((v) => Math.abs(v || 0)));
+        const midY = padT + (H - padT - padB) / 2;
+        const halfH = (H - padT - padB) / 2;
+        const bw = Math.max(14, Math.min(38, (W - padL - 20) / Math.max(1, folds.length) - 8));
+        let svg = '<svg viewBox="0 0 ' + W + " " + H + '">';
+        svg += '<line x1="' + padL + '" y1="' + midY + '" x2="' + (W - 10) + '" y2="' + midY + '" stroke="#334155" stroke-width="1"/>';
+        folds.forEach((f, idx) => {
+          const ic = f.metrics?.spearman_rank_ic;
+          const x = padL + 10 + idx * ((W - padL - 20) / Math.max(1, folds.length));
+          if (ic !== null && ic !== undefined) {
+            const h = (Math.abs(ic) / maxAbs) * halfH;
+            const y = ic >= 0 ? midY - h : midY;
+            const col = ic >= 0 ? "#14B8A6" : "#EF4444";
+            svg += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" fill="' + col + '" rx="2"></rect>';
+            svg += '<text x="' + (x + bw / 2) + '" y="' + (ic >= 0 ? y - 4 : y + h + 11) + '" fill="' + col + '" font-size="9" text-anchor="middle">' + Number(ic).toFixed(2) + "</text>";
+          } else {
+            svg += '<text x="' + (x + bw / 2) + '" y="' + (midY - 4) + '" fill="#64748B" font-size="9" text-anchor="middle">N/A</text>';
+          }
+          svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 12) + '" fill="#94A3B8" font-size="10" text-anchor="middle">F' + f.fold_index + "</text>";
+        });
+        svg += "</svg>";
+        el("pFoldIcChart").innerHTML = svg;
+      }
+
+      function renderCarComparisonChart(exps) {
+        const subset = exps.filter((e) => e.aggregate_metrics && !String(e.model_type || "").toUpperCase().includes("LOGIT") && (e.aggregate_metrics.flagged_vs_unflagged_car_spread ?? e.aggregate_metrics.flagged_vs_unflagged_spread ?? e.aggregate_metrics.mean_t5_car) !== undefined).slice(0, 7);
+        if (subset.length === 0) {
+          el("pCarCompareChart").innerHTML = '<div class="empty-state">No aggregate T+5 CAR metrics available.</div>';
+          return;
+        }
+        const W = 520, H = 220, padL = 42, padB = 38, padT = 24;
+        const vals = subset.map((e) => {
+          const sp = e.aggregate_metrics.flagged_vs_unflagged_car_spread ?? e.aggregate_metrics.flagged_vs_unflagged_spread ?? e.aggregate_metrics.mean_t5_car;
+          return sp === null || sp === undefined ? null : Number(sp) * 100;
+        });
+        const maxAbs = Math.max(0.25, ...vals.map((v) => Math.abs(v || 0)));
+        const midY = padT + (H - padT - padB) / 2;
+        const halfH = (H - padT - padB) / 2;
+        const slot = (W - padL - 20) / subset.length;
+        const bw = Math.min(34, slot * 0.65);
+        let svg = '<svg viewBox="0 0 ' + W + " " + H + '">';
+        svg += '<line x1="' + padL + '" y1="' + midY + '" x2="' + (W - 10) + '" y2="' + midY + '" stroke="#334155" stroke-width="1"/>';
+        subset.forEach((e, idx) => {
+          const val = vals[idx];
+          const x = padL + idx * slot + (slot - bw) / 2;
+          if (val !== null) {
+            const h = (Math.abs(val) / maxAbs) * halfH;
+            const y = val >= 0 ? midY - h : midY;
+            const col = val >= 0 ? "#06B6D4" : "#EF4444";
+            svg += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(2, h) + '" fill="' + col + '" rx="3"></rect>';
+            svg += '<text x="' + (x + bw / 2) + '" y="' + (val >= 0 ? y - 4 : y + h + 11) + '" fill="' + col + '" font-size="9" text-anchor="middle">' + val.toFixed(2) + "%</text>";
+          } else {
+            svg += '<text x="' + (x + bw / 2) + '" y="' + (midY - 4) + '" fill="#64748B" font-size="9" text-anchor="middle">N/A</text>';
+          }
+          svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 12) + '" fill="#94A3B8" font-size="9" text-anchor="middle">' + esc(e.experiment_code.replace("MODEL_", "M").replace("LOGIT_", "LOG")) + "</text>";
+        });
+        svg += "</svg>";
+        el("pCarCompareChart").innerHTML = svg;
+      }
+
+      async function loadEntitiesAndProfile() {
+        try {
+          const params = buildParams({
+            market: el("eMarket").value,
+            search: el("eSearch").value
+          });
+          const data = await apiGet("/api/phase2/entities?" + params.toString());
+          state.entitiesList = data.items || [];
+          state.entityProfileLoaded = true;
+          const prev = el("eSelect").value;
+          el("eSelect").innerHTML = state.entitiesList.map((item) =>
+            '<option value="' + esc(item.entity_id) + '">' + esc(item.ticker + " — " + item.legal_name + " [" + item.market + " | Flags: " + item.flag_count + ", Events: " + item.event_count + "]") + "</option>"
+          ).join("");
+          if (state.entitiesList.length > 0) {
+            const targetId = state.entitiesList.some((x) => x.entity_id === prev) ? prev : state.entitiesList[0].entity_id;
+            el("eSelect").value = targetId;
+            await loadEntityProfileById(targetId);
+          } else {
+            el("eIdentityCard").innerHTML = '<div class="empty-state">No matching sandbox entities found.</div>';
+          }
+        } catch (err) {
+          el("eIdentityCard").innerHTML = '<div class="error-state">Failed loading entity directory: ' + esc(err.message) + "</div>";
+        }
+      }
+
+      async function loadEntityProfileById(entityId) {
+        if (!entityId) return;
+        el("eIdentityCard").innerHTML = '<div class="loading-state">Loading PiT entity profile...</div>';
+        try {
+          const p = await apiGet("/api/phase2/entities/" + encodeURIComponent(entityId));
+          const idt = p.identity || {};
+          const es = p.event_study || {};
+          const cov = p.predictive_coverage || {};
+
+          el("eIdentityCard").innerHTML =
+            '<div class="kpi-card"><div class="kpi-label">Company Identity</div><div class="kpi-value" style="font-size:15px;">' + esc(idt.primary_ticker) + " &mdash; " + esc(idt.legal_name) + '</div><div class="kpi-sub">Status: ' + esc(idt.status) + " | Sector: " + esc(idt.sector || "N/A") + "</div></div>" +
+            '<div class="kpi-card"><div class="kpi-label">Filings &amp; Forensic Flags</div><div class="kpi-value">' + (p.filings?.length ?? 0) + ' <span style="font-size:14px;color:var(--orange);">/ ' + (p.forensic_flags?.length ?? 0) + ' flags</span></div><div class="kpi-sub">CIK: ' + esc(idt.cik || "N/A") + "</div></div>" +
+            '<div class="kpi-card"><div class="kpi-label">Complete T+5 Events</div><div class="kpi-value" style="color:var(--cyan);">' + (es.complete_t5 ?? 0) + '</div><div class="kpi-sub">Incomplete excluded: ' + (es.incomplete_t5 ?? 0) + "</div></div>" +
+            '<div class="kpi-card"><div class="kpi-label">Mean T+5 Market CAR</div><div class="kpi-value">' + fmtPct(es.mean_t5_market_car, 2) + '</div><div class="kpi-sub">OOS Preds Stored: ' + (cov.oos_predictions_stored ?? 0) + "</div></div>";
+
+          el("eIdentTbody").innerHTML = (p.identifiers || []).map((i) =>
+            '<tr><td class="mono"><strong>' + esc(i.ticker || "N/A") + "</strong></td><td>" + esc(i.exchange) + '</td><td class="mono">' + esc(i.isin || i.cik || "N/A") + '</td><td class="mono">' + fmtTs(i.valid_from) + '</td><td class="mono">' + esc(i.valid_to === "OPEN_ENDED" ? "OPEN_ENDED" : String(i.valid_to).slice(0, 19).replace("T", " ")) + "</td></tr>"
+          ).join("") || '<tr><td colspan="5" class="empty-state">No identifiers.</td></tr>';
+
+          el("eCorporateActionsBody").innerHTML = (p.corporate_actions || []).map((ca) =>
+            '<tr><td class="mono">' + esc(ca.ex_date) + "</td><td>" + esc(ca.action_type) + '</td><td class="mono">' + esc(ca.split_ratio ?? ca.cash_amount ?? "N/A") + '</td><td class="mono">' + esc(ca.successor_entity_id || "None") + "</td></tr>"
+          ).join("") || '<tr><td colspan="4" class="empty-state">No corporate actions recorded.</td></tr>';
+
+          el("eFilingsTbody").innerHTML = (p.filings || []).map((f) =>
+            '<tr><td class="mono">' + fmtTs(f.published_at_utc) + '</td><td class="mono">' + fmtTs(f.next_exec_session_open_utc) + "</td><td>" + esc(f.filing_type + " (" + f.exchange + ")") + "</td><td>" + esc(f.headline || f.source_provider) + "</td></tr>"
+          ).join("") || '<tr><td colspan="4" class="empty-state">No filings ingested.</td></tr>';
+
+          el("eFlagsTbody").innerHTML = (p.forensic_flags || []).map((fl) =>
+            '<tr class="clickable" data-flag-id="' + esc(fl.flag_id) + '"><td class="mono">' + fmtTs(fl.published_at_utc) + "</td><td>" + esc(fl.flag_type) + "</td><td>" + sevBadge(fl.severity) + '</td><td class="mono">' + fmtNum(fl.metric_value, 3) + " / " + fmtNum(fl.threshold_value, 3) + "</td></tr>"
+          ).join("") || '<tr><td colspan="4" class="empty-state">Zero forensic flags detected for this entity.</td></tr>';
+
+          el("eFlagsTbody").querySelectorAll("tr[data-flag-id]").forEach((tr) => {
+            tr.addEventListener("click", () => {
+              const fid = tr.getAttribute("data-flag-id");
+              switchTab("forensics");
+              openForensicDetail(fid);
+            });
+          });
+
+          const mRows = [];
+          (p.macro_hypotheses || []).forEach((h) => {
+            mRows.push("<tr><td class=\"mono\">" + esc(h.factor_code) + "</td><td>" + esc(h.exposure_category) + '</td><td class="na-val">See rolling</td><td class="mono">Rev: ' + fmtRawPct(h.revenue_share_pct, 1) + "</td><td>" + statusBadge(h.hypothesis_status) + "</td></tr>");
+          });
+          (p.macro_rolling_history || []).forEach((r) => {
+            mRows.push('<tr><td class="mono">' + esc(r.factor_id) + "</td><td>" + esc(r.window_sessions) + 'd rolling</td><td class="mono">' + fmtNum(r.rolling_corr_60, 3) + " / " + fmtNum(r.rolling_corr_252, 3) + '</td><td class="mono">' + fmtNum(r.rolling_beta, 3) + " / p=" + fmtNum(r.p_value, 3) + "</td><td>" + statusBadge(r.hypothesis_status) + '<div style="font-size:10px;color:var(--text-muted)">' + fmtTs(r.as_of_utc) + "</div></td></tr>");
+          });
+          el("eMacroTbody").innerHTML = mRows.join("") || '<tr><td colspan="5" class="empty-state">No macro exposures persisted.</td></tr>';
+
+          el("eEventsTbody").innerHTML = (es.items || []).map((ev) =>
+            '<tr><td class="mono">' + fmtTs(ev.event_anchor_utc) + "</td><td>" + esc(ev.filing_type) + '</td><td class="mono">' + esc(ev.benchmark_id) + '</td><td class="mono">' + fmtPct(ev.market_car, 2) + '</td><td class="mono">' + fmtPct(ev.market_bhar, 2) + '</td><td class="mono">' + fmtPct(ev.sector_car, 2) + "</td><td>" + statusBadge(ev.result_status) + "</td></tr>"
+          ).join("") || '<tr><td colspan="7" class="empty-state">No T+5 event-study rows recorded.</td></tr>';
+        } catch (err) {
+          el("eIdentityCard").innerHTML = '<div class="error-state">Failed loading entity profile: ' + esc(err.message) + "</div>";
+        }
+      }
+
+      async function loadEventStudy() {
+        el("eventsTbody").innerHTML = '<tr><td colspan="7" class="loading-state">Loading Phase 1 event-study rows...</td></tr>';
+        const params = buildParams({
+          market: el("filterMarket").value,
+          cohort: el("filterCohort").value,
+          filing_type: el("filterFilingType").value,
+          status: el("filterStatus").value,
+          search: el("filterSearch").value,
+          page: state.esPage,
+          page_size: 25
+        });
+        try {
+          const d = await apiGet("/api/event-studies/analytics?" + params.toString());
+          state.eventStudyLoaded = true;
+          el("esCountBadge").textContent = (d.total_events ?? 0) + " events";
+          el("esPageInfo").textContent = "Page " + d.page + " of " + d.total_pages;
+          el("btnPrevPage").disabled = d.page <= 1;
+          el("btnNextPage").disabled = d.page >= d.total_pages;
+
+          if (el("filterFilingType").options.length <= 1 && Array.isArray(d.filters?.available_filing_types)) {
+            el("filterFilingType").innerHTML = '<option value="">All Types</option>' +
+              d.filters.available_filing_types.map((t) => '<option value="' + esc(t) + '">' + esc(t) + "</option>").join("");
+          }
+          if (el("filterStatus").options.length <= 1 && Array.isArray(d.filters?.available_statuses)) {
+            el("filterStatus").innerHTML = '<option value="">All Statuses</option>' +
+              d.filters.available_statuses.map((s) => '<option value="' + esc(s) + '">' + esc(s) + "</option>").join("");
+          }
+
+          renderEventStudyCharts(d);
+
+          const items = d.items || [];
+          el("eventsTbody").innerHTML = items.length === 0
+            ? '<tr><td colspan="7" class="empty-state">No event-study observations found.</td></tr>'
+            : items.map((ev) => {
+                const h1 = ev.horizons?.["1"] || {};
+                const h5 = ev.horizons?.["5"] || {};
+                const h30 = ev.horizons?.["30"] || {};
+                const k = state.esMode === "sector" ? "sector_car" : "market_car";
+                return '<tr class="clickable" data-event-id="' + esc(ev.event_id) + '">' +
+                  '<td class="mono">' + fmtTs(ev.event_anchor_utc) + "</td>" +
+                  "<td><strong>" + esc(ev.historical_ticker) + '</strong><div style="font-size:10px;color:var(--text-secondary)">' + esc(ev.company_name) + "</div></td>" +
+                  "<td>" + esc(ev.filing_type + " (" + ev.market + ")") + "</td>" +
+                  '<td class="mono">' + fmtPct(h1[k], 2) + "</td>" +
+                  '<td class="mono">' + fmtPct(h5[k], 2) + "</td>" +
+                  '<td class="mono">' + fmtPct(h30[k], 2) + "</td>" +
+                  "<td>" + statusBadge(ev.result_status) + "</td>" +
+                "</tr>";
+              }).join("");
+
+          el("eventsTbody").querySelectorAll("tr[data-event-id]").forEach((tr) => {
+            tr.addEventListener("click", () => loadEventDetail(tr.getAttribute("data-event-id")));
+          });
+        } catch (err) {
+          el("eventsTbody").innerHTML = '<tr><td colspan="7" class="error-state">Failed loading event studies: ' + esc(err.message) + "</td></tr>";
+        }
+      }
+
+      function renderEventStudyCharts(d) {
+        const keyCar = state.esMode === "sector" ? "t5_sector_car" : "t5_market_car";
+        const keyBhar = state.esMode === "sector" ? "t5_sector_bhar" : "t5_market_bhar";
+        const dist = (d.distribution || []).slice(0, 35);
+        if (dist.length === 0) {
+          el("distChart").innerHTML = '<div class="empty-state">No distribution points.</div>';
+        } else {
+          const W = 500, H = 200, mid = 100;
+          const bw = Math.max(4, Math.floor((W - 40) / dist.length) - 2);
+          let svg = '<svg viewBox="0 0 ' + W + " " + H + '"><line x1="20" y1="' + mid + '" x2="' + (W - 10) + '" y2="' + mid + '" stroke="#334155"/>';
+          dist.forEach((pt, idx) => {
+            const v = pt[keyCar];
+            if (v === null || v === undefined) return;
+            const h = Math.min(80, Math.abs(v) * 400);
+            const x = 22 + idx * (bw + 2);
+            const y = v >= 0 ? mid - h : mid;
+            svg += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(2, h) + '" fill="' + (v >= 0 ? "#14B8A6" : "#EF4444") + '"><title>' + esc(pt.ticker) + ": CAR=" + (v * 100).toFixed(2) + "% / BHAR=" + ((pt[keyBhar] ?? 0) * 100).toFixed(2) + "%</title></rect>";
+          });
+          svg += "</svg>";
+          el("distChart").innerHTML = svg;
+        }
+
+        const comp = (d.summary?.horizon_comparison || []).filter((r) => r.market === el("filterMarket").value);
+        if (comp.length === 0) {
+          el("comparisonChart").innerHTML = '<div class="empty-state">No horizon summary.</div>';
+        } else {
+          const cKey = state.esMode === "sector" ? "mean_sector_car" : "mean_market_car";
+          const bKey = state.esMode === "sector" ? "mean_sector_bhar" : "mean_market_bhar";
+          let svg = '<svg viewBox="0 0 500 200"><line x1="30" y1="110" x2="480" y2="110" stroke="#334155"/>';
+          comp.forEach((c, idx) => {
+            const x = 60 + idx * 140;
+            const vc = (c[cKey] ?? 0) * 100;
+            const vb = (c[bKey] ?? 0) * 100;
+            const hc = Math.min(80, Math.abs(vc) * 15);
+            const hb = Math.min(80, Math.abs(vb) * 15);
+            svg += '<rect x="' + x + '" y="' + (vc >= 0 ? 110 - hc : 110) + '" width="26" height="' + Math.max(2, hc) + '" fill="#06B6D4"></rect>';
+            svg += '<rect x="' + (x + 32) + '" y="' + (vb >= 0 ? 110 - hb : 110) + '" width="26" height="' + Math.max(2, hb) + '" fill="#EAB308"></rect>';
+            svg += '<text x="' + (x + 28) + '" y="185" fill="#94A3B8" font-size="11" text-anchor="middle">T+' + c.horizon_days + "</text>";
+          });
+          svg += "</svg>";
+          el("comparisonChart").innerHTML = svg;
+        }
+
+        const tl = (d.timeline || []).slice(-40);
+        if (tl.length === 0) {
+          el("timelineChart").innerHTML = '<div class="empty-state">No timeline points.</div>';
+        } else {
+          let svg = '<svg viewBox="0 0 960 170"><line x1="30" y1="85" x2="940" y2="85" stroke="#334155"/>';
+          tl.forEach((pt, idx) => {
+            const v = pt[keyCar];
+            if (v === null || v === undefined) return;
+            const cx = 40 + idx * (890 / Math.max(1, tl.length - 1));
+            const cy = Math.max(15, Math.min(155, 85 - v * 300));
+            svg += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4" fill="' + (v >= 0 ? "#06B6D4" : "#EF4444") + '"><title>' + esc(pt.ticker + " " + String(pt.event_anchor_utc).slice(0, 10)) + "</title></circle>";
+          });
+          svg += "</svg>";
+          el("timelineChart").innerHTML = svg;
+        }
+      }
+
+      async function loadEventDetail(eventId) {
+        if (!eventId) return;
+        el("eventDetailBody").innerHTML = '<div class="loading-state">Loading event detail...</div>';
+        try {
+          const d = await apiGet("/api/event-studies/events/" + encodeURIComponent(eventId));
+          const h = d.horizons || {};
+          el("eventDetailBody").innerHTML =
+            '<div class="detail-kv">' +
+              '<div class="detail-k">Company</div><div class="detail-v"><strong>' + esc(d.company_name) + "</strong> (" + esc(d.historical_ticker) + ")</div>" +
+              '<div class="detail-k">Exchange / Type</div><div class="detail-v">' + esc(d.exchange + " / " + d.filing_type) + "</div>" +
+              '<div class="detail-k">Published (UTC)</div><div class="detail-v mono">' + fmtTs(d.published_at_utc) + " (" + esc(d.source_timezone) + ")</div>" +
+              '<div class="detail-k">T+1 Market CAR</div><div class="detail-v mono">' + fmtPct(h["1"]?.market_car, 2) + "</div>" +
+              '<div class="detail-k">T+5 Market CAR</div><div class="detail-v mono">' + fmtPct(h["5"]?.market_car, 2) + " / BHAR: " + fmtPct(h["5"]?.market_bhar, 2) + "</div>" +
+              '<div class="detail-k">T+30 Market CAR</div><div class="detail-v mono">' + fmtPct(h["30"]?.market_car, 2) + "</div>" +
+            "</div>";
+        } catch (err) {
+          el("eventDetailBody").innerHTML = '<div class="error-state">' + esc(err.message) + "</div>";
+        }
+      }
+
+      ["fMarket", "fSignalBucket", "fSeverity", "fEntity"].forEach((id) => {
+        el(id).addEventListener("change", () => {
+          state.fPage = 1;
+          if (id === "fSignalBucket") state.fSignalBucket = el("fSignalBucket").value;
+          loadForensics();
+        });
+      });
+      el("fSearch").addEventListener("input", () => { state.fPage = 1; loadForensics(); });
+      el("fResetBtn").addEventListener("click", () => {
+        el("fMarket").value = "ALL";
+        el("fSignalBucket").value = "";
+        state.fSignalBucket = "";
+        el("fSeverity").value = "";
+        el("fEntity").value = "";
+        el("fSearch").value = "";
+        state.fPage = 1;
+        loadForensics();
+      });
+      el("fBtnPrev").addEventListener("click", () => { if (state.fPage > 1) { state.fPage--; loadForensics(); } });
+      el("fBtnNext").addEventListener("click", () => { state.fPage++; loadForensics(); });
+
+      ["mMarket", "mEntity", "mFactor", "mAsOfSelect", "mWindow", "mSigOnly"].forEach((id) => {
+        el(id).addEventListener("change", () => {
+          if (id === "mAsOfSelect") el("mAsOfDate").value = "";
+          state.mPage = 1;
+          loadMacro();
+        });
+      });
+      el("mAsOfDate").addEventListener("change", () => { el("mAsOfSelect").value = ""; state.mPage = 1; loadMacro(); });
+      el("mSearch").addEventListener("input", () => { state.mPage = 1; loadMacro(); });
+      el("mBtnPrev").addEventListener("click", () => { if (state.mPage > 1) { state.mPage--; loadMacro(); } });
+      el("mBtnNext").addEventListener("click", () => { state.mPage++; loadMacro(); });
+
+      ["eMarket", "eSearch"].forEach((id) => {
+        el(id).addEventListener(id === "eSearch" ? "input" : "change", () => loadEntitiesAndProfile());
+      });
+      el("eSelect").addEventListener("change", () => loadEntityProfileById(el("eSelect").value));
+      el("eRefreshBtn").addEventListener("click", () => loadEntityProfileById(el("eSelect").value));
+
+      el("btnMarketMode").addEventListener("click", () => {
+        state.esMode = "market";
+        el("btnMarketMode").classList.add("btn-active");
+        el("btnSectorMode").classList.remove("btn-active");
+        loadEventStudy();
+      });
+      el("btnSectorMode").addEventListener("click", () => {
+        state.esMode = "sector";
+        el("btnSectorMode").classList.add("btn-active");
+        el("btnMarketMode").classList.remove("btn-active");
+        loadEventStudy();
+      });
+      ["filterMarket", "filterCohort", "filterFilingType", "filterStatus"].forEach((id) => {
+        el(id).addEventListener("change", () => { state.esPage = 1; loadEventStudy(); });
+      });
+      el("filterSearch").addEventListener("input", () => { state.esPage = 1; loadEventStudy(); });
+      el("btnPrevPage").addEventListener("click", () => { if (state.esPage > 1) { state.esPage--; loadEventStudy(); } });
+      el("btnNextPage").addEventListener("click", () => { state.esPage++; loadEventStudy(); });
+
+      loadHealth();
+      loadForensics();
+    })();
   </script>
 </body>
 </html>
