@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
+OPEN_ENDED_VALID_TO = datetime(9999, 12, 31, 23, 59, 59, 999999, tzinfo=UTC)
+
 ALLOWED_EXCHANGE_TIMEZONES: dict[str, str] = {
     "XNYS": "America/New_York",
     "XNAS": "America/New_York",

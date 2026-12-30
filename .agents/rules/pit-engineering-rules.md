@@ -16,4 +16,5 @@ trigger: always_on
 9. **Documented Mathematics:** Never treat `CAR` and `BHAR` as interchangeable; document return conventions and prevent double-adjustment.
 10. **Change Control:** Inspect diffs before declaring completion and require passing lint, type checks, and tests before committing.
 11. **Agent Coordination:** Respect shared interfaces, database contracts, and Alembic migration ownership.
-12. **Completion Honesty:** Never claim success without observed command, test, and database execution evidence.
+12. **Completion Honesty:** Never claim successful implementation without observed command, test, and database execution evidence.
+13. **Phase 2 Application-Time Periods & Leakage Prevention:** New temporal tables use MariaDB `PERIOD FOR app_period (valid_from, valid_to)` + `WITHOUT OVERLAPS` (`9999-12-31 23:59:59.999999` sentinel); forensic flags require live source lineage; walk-forward validation enforces chronological purge+embargo gaps (`>= 30` sessions) with zero future feature leakage.

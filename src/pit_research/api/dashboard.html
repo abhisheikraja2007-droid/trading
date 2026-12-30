@@ -143,12 +143,21 @@
     .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; font-size: 12.5px; color: var(--muted); }
     .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+    .tab-bar { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 24px 0 24px; max-width: 1480px; margin: 0 auto; }
+    .tab-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .tab-btn.active { background: rgba(6, 182, 212, 0.16); color: var(--cyan); border-color: var(--cyan); }
+    .tab-pane { display: none; gap: 18px; }
+    .tab-pane.active { display: grid; }
+    .sev-CRITICAL { color: var(--danger); font-weight: 700; }
+    .sev-HIGH { color: var(--yellow); font-weight: 700; }
+    .sev-MEDIUM { color: var(--cyan); font-weight: 600; }
+    .sev-LOW { color: var(--teal); font-weight: 600; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <h1>PiT Event Study Analytics Dashboard</h1>
+      <h1>PiT Quantitative Research &amp; Governance Platform</h1>
       <span id="dbStatusBadge" class="badge">Connecting MariaDB...</span>
       <span id="dqSummaryBadge" class="badge ok">Data Quality: --</span>
     </div>
@@ -159,7 +168,15 @@
     </div>
   </header>
 
+  <nav class="tab-bar" role="tablist" aria-label="Dashboard Modules">
+    <button id="tabBtnEventStudy" class="tab-btn active" type="button">Event Study (Phase 1)</button>
+    <button id="tabBtnForensics" class="tab-btn" type="button">Forensic Red Flags (Phase 2)</button>
+    <button id="tabBtnMacro" class="tab-btn" type="button">Macro Exposure Matrix (Phase 2)</button>
+    <button id="tabBtnPredictive" class="tab-btn" type="button">Walk-Forward Validation (Phase 2)</button>
+  </nav>
+
   <main>
+    <div id="tabEventStudy" class="tab-pane active">
     <section class="card" aria-label="Analytics Filters">
       <div class="controls">
         <label class="field">
@@ -337,6 +354,112 @@
         </div>
       </aside>
     </section>
+    </div>
+
+    <div id="tabForensics" class="tab-pane">
+      <section class="grid-4">
+        <div class="card"><div class="kpi-label">Active Rules</div><div id="fKpiRules" class="kpi-value">--</div><div class="kpi-sub">MariaDB versioned catalog</div></div>
+        <div class="card"><div class="kpi-label">Triggered Flags</div><div id="fKpiTriggered" class="kpi-value yellow">--</div><div class="kpi-sub">Source-backed disclosures</div></div>
+        <div class="card"><div class="kpi-label">Critical / High</div><div id="fKpiCritHigh" class="kpi-value" style="color: var(--danger);">--</div><div class="kpi-sub">High-severity governance signals</div></div>
+        <div class="card"><div class="kpi-label">Indeterminate</div><div id="fKpiIndet" class="kpi-value teal">--</div><div class="kpi-sub">Missing XBRL/source preserved</div></div>
+      </section>
+      <section class="card">
+        <div class="controls">
+          <label class="field">Market
+            <select id="fMarket"><option value="ALL">All (US + IN)</option><option value="US">US</option><option value="IN">India</option></select>
+          </label>
+          <label class="field">Category
+            <select id="fCategory"><option value="">All Categories</option><option value="RESTATEMENT">RESTATEMENT</option><option value="LATE_FILING">LATE_FILING</option><option value="AUDITOR">AUDITOR</option><option value="ACCRUALS_XBRL">ACCRUALS_XBRL</option><option value="INSIDER_PLEDGE">INSIDER_PLEDGE</option><option value="GOVERNANCE">GOVERNANCE</option><option value="RATING_DISTRESS">RATING_DISTRESS</option></select>
+          </label>
+          <label class="field">Severity
+            <select id="fSeverity"><option value="">All</option><option value="CRITICAL">CRITICAL</option><option value="HIGH">HIGH</option><option value="MEDIUM">MEDIUM</option><option value="LOW">LOW</option></select>
+          </label>
+          <label class="field">Status
+            <select id="fDetStatus"><option value="">All</option><option value="TRIGGERED">TRIGGERED</option><option value="INDETERMINATE_MISSING_DATA">INDETERMINATE</option></select>
+          </label>
+          <label class="field" style="flex:1;min-width:190px;">Search Rule / Ticker
+            <input id="fSearch" type="search" placeholder="e.g. AAPL, YESBANK, 4.02, Pledge..." />
+          </label>
+        </div>
+      </section>
+      <section class="card">
+        <h2><span>Deterministic Forensic Flags &amp; Source Lineage</span><span id="fCountBadge" class="badge">0 flags</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Ticker</th><th>Mkt</th><th>Rule ID</th><th>Category</th><th>Severity</th><th class="num">Score</th><th>Published UTC</th><th>Exec Anchor UTC</th><th>Status</th><th>Evidence Summary</th></tr>
+            </thead>
+            <tbody id="forensicTbody"><tr><td colspan="10">Switch to tab to load forensic flags...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="tabMacro" class="tab-pane">
+      <section class="grid-4">
+        <div class="card"><div class="kpi-label">Macro Factor Series</div><div id="mKpiSeries" class="kpi-value">--</div><div class="kpi-sub">US / IN / Global live series</div></div>
+        <div class="card"><div class="kpi-label">Macro Observations</div><div id="mKpiObs" class="kpi-value teal">--</div><div class="kpi-sub">Publication-lag separated</div></div>
+        <div class="card"><div class="kpi-label">Exposure Intervals</div><div id="mKpiExp" class="kpi-value">--</div><div class="kpi-sub">Application-Time WITHOUT OVERLAPS</div></div>
+        <div class="card"><div class="kpi-label">Significant (p &lt; 0.05)</div><div id="mKpiSig" class="kpi-value yellow">--</div><div class="kpi-sub">Statistically significant betas</div></div>
+      </section>
+      <section class="card">
+        <div class="controls">
+          <label class="field">Market
+            <select id="mMarket"><option value="ALL">All</option><option value="US">US</option><option value="IN">India</option></select>
+          </label>
+          <label class="field">Factor
+            <select id="mFactor"><option value="">All Factors</option></select>
+          </label>
+          <label class="field">Window
+            <select id="mWindow"><option value="">All Windows</option><option value="60">60 Sessions</option><option value="120">120 Sessions</option></select>
+          </label>
+          <label class="field">Significance
+            <select id="mSigOnly"><option value="false">All Exposures</option><option value="true">Significant Only (p &lt; 0.05)</option></select>
+          </label>
+          <label class="field" style="flex:1;min-width:190px;">Search Ticker
+            <input id="mSearch" type="search" placeholder="Filter ticker or factor..." />
+          </label>
+        </div>
+      </section>
+      <section class="card">
+        <h2><span>Entity Rolling Macro Factor Betas &amp; Application-Time Intervals</span><span id="mCountBadge" class="badge">0 rows</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Ticker</th><th>Factor</th><th class="num">Win</th><th class="num">N</th><th class="num">Corr</th><th class="num">Beta</th><th class="num">t-Stat</th><th class="num">p-Val</th><th class="num">R²</th><th>Valid From</th><th>Valid To (UTC)</th></tr>
+            </thead>
+            <tbody id="macroTbody"><tr><td colspan="11">Switch to tab to load macro exposures...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="tabPredictive" class="tab-pane">
+      <section class="grid-4">
+        <div class="card"><div class="kpi-label">Validation Runs</div><div id="pKpiRuns" class="kpi-value">--</div><div class="kpi-sub">Purged walk-forward runs</div></div>
+        <div class="card"><div class="kpi-label">Leakage Audit</div><div id="pKpiAudit" class="kpi-value teal">--</div><div class="kpi-sub">Chronological + feature check</div></div>
+        <div class="card"><div class="kpi-label">OOS Primary Metric</div><div id="pKpiMetric" class="kpi-value">--</div><div id="pKpiMetricSub" class="kpi-sub">Selected run metric</div></div>
+        <div class="card"><div class="kpi-label">Purge + Embargo</div><div id="pKpiPurge" class="kpi-value yellow">--</div><div class="kpi-sub">Min 30 trading sessions</div></div>
+      </section>
+      <section class="card">
+        <div class="controls">
+          <label class="field" style="min-width:280px;">Select Validation Run
+            <select id="pRunSelect"><option value="">Latest Run</option></select>
+          </label>
+        </div>
+      </section>
+      <section class="card">
+        <h2><span>Out-of-Sample Fold Breakdown (Zero Future Leakage)</span><span id="pAuditBadge" class="badge">--</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Fold</th><th>Train End</th><th>Test Start</th><th>Test End</th><th class="num">Raw Train</th><th class="num">Purged</th><th class="num">Eff. Train</th><th class="num">Test N</th><th>Fold OOS Metrics</th></tr>
+            </thead>
+            <tbody id="predFoldsTbody"><tr><td colspan="9">Switch to tab to load walk-forward validation...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
@@ -824,12 +947,171 @@
       refreshHealth();
       loadAnalytics();
       queryUniverse();
+      loadPhase2Overview();
     });
     document.getElementById("queryUniverseBtn").addEventListener("click", queryUniverse);
+
+    const tabs = [
+      ["tabBtnEventStudy", "tabEventStudy", null],
+      ["tabBtnForensics", "tabForensics", () => loadForensics()],
+      ["tabBtnMacro", "tabMacro", () => loadMacro()],
+      ["tabBtnPredictive", "tabPredictive", () => loadPredictive()],
+    ];
+    tabs.forEach(([btnId, paneId, loader]) => {
+      document.getElementById(btnId).addEventListener("click", () => {
+        tabs.forEach(([b, p]) => {
+          document.getElementById(b).classList.toggle("active", b === btnId);
+          document.getElementById(p).classList.toggle("active", p === paneId);
+        });
+        if (loader) loader();
+      });
+    });
+
+    async function loadPhase2Overview() {
+      try {
+        const res = await fetch("/api/phase2/overview");
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById("fKpiRules").textContent = d.forensics.rule_versions;
+        document.getElementById("fKpiTriggered").textContent = d.forensics.triggered_flags;
+        document.getElementById("fKpiIndet").textContent = d.forensics.indeterminate_flags;
+        document.getElementById("mKpiSeries").textContent = d.macro.factor_series;
+        document.getElementById("mKpiObs").textContent = d.macro.observations;
+        document.getElementById("mKpiExp").textContent = d.macro.exposure_intervals;
+        document.getElementById("mKpiSig").textContent = d.macro.significant_5pct_intervals;
+        document.getElementById("pKpiRuns").textContent = d.predictive.validation_runs;
+        document.getElementById("pKpiAudit").textContent = d.predictive.all_leakage_audits_passed ? "PASSED" : "PENDING / FAIL";
+      } catch {}
+    }
+
+    async function loadForensics() {
+      loadPhase2Overview();
+      const params = new URLSearchParams({
+        market: document.getElementById("fMarket").value,
+        page: "1",
+        page_size: "50",
+      });
+      const cat = document.getElementById("fCategory").value;
+      const sev = document.getElementById("fSeverity").value;
+      const st = document.getElementById("fDetStatus").value;
+      const q = document.getElementById("fSearch").value.trim();
+      if (cat) params.set("category", cat);
+      if (sev) params.set("severity", sev);
+      if (st) params.set("detection_status", st);
+      if (q) params.set("search", q);
+      const tbody = document.getElementById("forensicTbody");
+      try {
+        const res = await fetch(`/api/phase2/forensics?${params.toString()}`);
+        const d = await res.json();
+        document.getElementById("fCountBadge").textContent = `${d.total_flags} flags`;
+        const sevMap = (d.summary && d.summary.by_severity) || {};
+        document.getElementById("fKpiCritHigh").textContent = Number(sevMap.CRITICAL || 0) + Number(sevMap.HIGH || 0);
+        tbody.innerHTML = (d.items || []).map((f) =>
+          `<tr><td><strong>${f.ticker}</strong></td><td>${f.market}</td><td>${f.rule_id}</td><td>${f.category}</td>` +
+          `<td class="sev-${f.severity}">${f.severity}</td><td class="num">${f.score === null ? "N/A" : Number(f.score).toFixed(3)}</td>` +
+          `<td>${f.published_at_utc.slice(0, 16)}</td><td>${f.next_exec_session_open_utc.slice(0, 16)}</td>` +
+          `<td>${f.detection_status}</td><td>${f.evidence_summary}</td></tr>`
+        ).join("") || "<tr><td colspan='10'>No forensic flags match filter criteria.</td></tr>";
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan='10'>Error loading forensic flags: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function loadMacro() {
+      loadPhase2Overview();
+      const params = new URLSearchParams({
+        market: document.getElementById("mMarket").value,
+        significant_only: document.getElementById("mSigOnly").value,
+        page: "1",
+        page_size: "60",
+      });
+      const factorId = document.getElementById("mFactor").value;
+      const win = document.getElementById("mWindow").value;
+      const q = document.getElementById("mSearch").value.trim();
+      if (factorId) params.set("factor_id", factorId);
+      if (win) params.set("window_sessions", win);
+      if (q) params.set("search", q);
+      const tbody = document.getElementById("macroTbody");
+      try {
+        const res = await fetch(`/api/phase2/macro?${params.toString()}`);
+        const d = await res.json();
+        const factorSelect = document.getElementById("mFactor");
+        if (factorSelect.options.length <= 1 && d.factors) {
+          d.factors.forEach((fac) => {
+            const opt = document.createElement("option");
+            opt.value = fac.factor_id;
+            opt.textContent = `${fac.factor_id} (${fac.market})`;
+            factorSelect.appendChild(opt);
+          });
+        }
+        document.getElementById("mCountBadge").textContent = `${d.total_exposures} rows`;
+        tbody.innerHTML = (d.items || []).map((r) =>
+          `<tr><td><strong>${r.ticker}</strong></td><td>${r.factor_id}</td><td class="num">${r.window_sessions}d</td>` +
+          `<td class="num">${r.sample_size}</td><td class="num">${r.rolling_corr === null ? "N/A" : Number(r.rolling_corr).toFixed(3)}</td>` +
+          `<td class="num">${r.rolling_beta === null ? "N/A" : Number(r.rolling_beta).toFixed(3)}</td>` +
+          `<td class="num">${r.t_statistic === null ? "N/A" : Number(r.t_statistic).toFixed(2)}</td>` +
+          `<td class="num ${r.is_significant_5pct ? "pos" : "na"}">${r.p_value === null ? "N/A" : Number(r.p_value).toFixed(4)}</td>` +
+          `<td class="num">${r.r_squared === null ? "N/A" : Number(r.r_squared).toFixed(3)}</td>` +
+          `<td>${r.valid_from.slice(0, 10)}</td><td>${r.valid_to.slice(0, 10)}</td></tr>`
+        ).join("") || "<tr><td colspan='11'>No macro exposure rows computed yet.</td></tr>";
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan='11'>Error loading macro exposures: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function loadPredictive() {
+      loadPhase2Overview();
+      const runSel = document.getElementById("pRunSelect");
+      const runId = runSel.value;
+      const url = runId ? `/api/phase2/predictive?run_id=${encodeURIComponent(runId)}` : "/api/phase2/predictive";
+      const tbody = document.getElementById("predFoldsTbody");
+      try {
+        const res = await fetch(url);
+        const d = await res.json();
+        if (d.runs && runSel.options.length <= 1) {
+          runSel.innerHTML = d.runs.map((r) => `<option value="${r.run_id}">${r.run_name} (${r.model_family})</option>`).join("") || "<option value=''>No runs persisted</option>";
+        }
+        const sel = d.selected_run;
+        if (!sel) {
+          tbody.innerHTML = "<tr><td colspan='9'>No walk-forward validation runs persisted yet.</td></tr>";
+          return;
+        }
+        document.getElementById("pAuditBadge").textContent = sel.leakage_audit_passed ? "LEAKAGE AUDIT PASSED" : "LEAKAGE AUDIT FAILED";
+        document.getElementById("pAuditBadge").className = `badge ${sel.leakage_audit_passed ? "ok" : "err"}`;
+        document.getElementById("pKpiPurge").textContent = `${sel.purge_sessions}d + ${sel.embargo_sessions}d`;
+        const om = sel.overall_metrics || {};
+        if (sel.model_family === "OLS_LINEAR") {
+          document.getElementById("pKpiMetric").textContent = om.rmse !== undefined && om.rmse !== null ? Number(om.rmse).toFixed(4) : "N/A";
+          document.getElementById("pKpiMetricSub").textContent = `OOS R2=${om.r2_oos !== null && om.r2_oos !== undefined ? Number(om.r2_oos).toFixed(4) : "N/A"} | IC=${om.spearman_ic !== null && om.spearman_ic !== undefined ? Number(om.spearman_ic).toFixed(3) : "N/A"}`;
+        } else {
+          document.getElementById("pKpiMetric").textContent = om.auroc !== undefined && om.auroc !== null ? Number(om.auroc).toFixed(3) : "N/A";
+          document.getElementById("pKpiMetricSub").textContent = `AUROC | Acc=${om.accuracy !== null && om.accuracy !== undefined ? Number(om.accuracy).toFixed(3) : "N/A"} | Brier=${om.brier_score !== null && om.brier_score !== undefined ? Number(om.brier_score).toFixed(3) : "N/A"}`;
+        }
+        tbody.innerHTML = (sel.folds || []).map((f) =>
+          `<tr><td>Fold ${f.fold_index}</td><td>${f.train_end_utc.slice(0, 10)}</td><td>${f.test_start_utc.slice(0, 10)}</td>` +
+          `<td>${f.test_end_utc.slice(0, 10)}</td><td class="num">${f.n_train_raw}</td><td class="num">${f.n_purged}</td>` +
+          `<td class="num">${f.n_train_effective}</td><td class="num">${f.n_test}</td>` +
+          `<td>${Object.entries(f.metrics || {}).map(([k, v]) => `${k}=${v === null ? "N/A" : Number(v).toFixed(3)}`).join(", ")}</td></tr>`
+        ).join("") || "<tr><td colspan='9'>No folds recorded.</td></tr>";
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan='9'>Error loading validation runs: ${err.message}</td></tr>`;
+      }
+    }
+
+    ["fMarket", "fCategory", "fSeverity", "fDetStatus"].forEach((id) =>
+      document.getElementById(id).addEventListener("change", loadForensics)
+    );
+    document.getElementById("fSearch").addEventListener("input", loadForensics);
+    ["mMarket", "mFactor", "mWindow", "mSigOnly"].forEach((id) =>
+      document.getElementById(id).addEventListener("change", loadMacro)
+    );
+    document.getElementById("mSearch").addEventListener("input", loadMacro);
+    document.getElementById("pRunSelect").addEventListener("change", loadPredictive);
 
     refreshHealth();
     loadAnalytics();
     queryUniverse();
+    loadPhase2Overview();
   </script>
 </body>
 </html>

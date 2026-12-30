@@ -55,3 +55,9 @@ description: Permanent engineering constitution, MariaDB lock, Point-in-Time int
 
 ### RULE 12 — COMPLETION HONESTY
 - Never claim successful implementation, 100% data coverage, or passing checks without actual verified command outputs, migration logs, test runs after the final edit, and explicit reporting of any external blockers or unavailable records.
+
+### PHASE 2 — FORENSIC, MACRO & PREDICTIVE GUARDRAILS
+- **MariaDB Application-Time Periods:** Phase 2 temporal tables (`forensic_rule_versions`, `entity_macro_exposure`) MUST use `PERIOD FOR app_period (valid_from, valid_to)` and `UNIQUE (..., app_period WITHOUT OVERLAPS)` with `DATETIME(6) NOT NULL` and open-ended upper sentinel `9999-12-31 23:59:59.999999` UTC.
+- **Deterministic Forensic Traceability:** Every `forensic_flags` row must trace to immutable filing/XBRL/disclosure evidence (`source_provider`, `source_record_id`, `raw_payload_reference`, `payload_sha256`, `published_at_utc`, `next_exec_session_open_utc >= published_at_utc`); never synthesize flags for distressed companies.
+- **Macro & Rolling Look-Ahead Prevention:** Separate `observation_date` from `published_at_utc` in `macro_factor_observations`; rolling macro betas and correlations at `as_of_utc` may only read observations available on or before `as_of_utc`.
+- **Purged Walk-Forward Validation:** Preserve strict chronological ordering across folds with `purge_sessions >= horizon_days` and `embargo_sessions >= 30`; reject any feature or prediction with `features_as_of_utc > event_anchor_utc`.

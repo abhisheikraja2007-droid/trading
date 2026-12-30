@@ -33,6 +33,13 @@ def test_dashboard_and_live_mariadb_endpoints() -> None:
         "dqSummaryBadge",
         "btnPrevPage",
         "btnNextPage",
+        "tabBtnEventStudy",
+        "tabBtnForensics",
+        "tabBtnMacro",
+        "tabBtnPredictive",
+        "forensicTbody",
+        "macroTbody",
+        "predFoldsTbody",
     ):
         assert soup.find(id=required_id) is not None, f"Missing UI element #{required_id}"
 

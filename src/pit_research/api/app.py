@@ -14,6 +14,14 @@ from pit_research.api.analytics_service import (
     get_event_study_event_detail,
 )
 from pit_research.api.dashboard import DASHBOARD_HTML
+from pit_research.api.phase2_service import (
+    ForensicQuery,
+    MacroExposureQuery,
+    build_forensics_payload,
+    build_macro_exposure_payload,
+    build_phase2_overview,
+    build_predictive_payload,
+)
 from pit_research.db.engine import get_engine, session_scope
 from pit_research.db.models import (
     DataQualityAudit,
@@ -316,6 +324,75 @@ def create_app() -> FastAPI:
         with session_scope() as session:
             result = EventStudyService().execute_and_persist(session, cfg, filing_types=req.filing_types)
             return result.model_dump(mode="json")
+
+    @application.get("/api/phase2/overview")
+    def get_phase2_overview() -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            return build_phase2_overview(session)
+
+    @application.get("/api/phase2/forensics")
+    def get_phase2_forensics(
+        market: Literal["ALL", "US", "IN"] = Query(default="ALL"),
+        category: str | None = Query(default=None),
+        severity: str | None = Query(default=None),
+        detection_status: str | None = Query(default=None),
+        search: str | None = Query(default=None),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            return build_forensics_payload(
+                session,
+                ForensicQuery(
+                    market=market,
+                    category=category,
+                    severity=severity,
+                    detection_status=detection_status,
+                    search=search,
+                    page=page,
+                    page_size=page_size,
+                ),
+            )
+
+    @application.get("/api/phase2/macro")
+    def get_phase2_macro(
+        market: Literal["ALL", "US", "IN"] = "ALL",
+        factor_id: str | None = None,
+        window_sessions: int | None = None,
+        significant_only: bool = False,
+        search: str | None = None,
+        as_of: datetime | None = None,
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=40, ge=1, le=200),
+    ) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        as_of_utc = ensure_utc(as_of) if as_of is not None else None
+        with session_scope() as session:
+            return build_macro_exposure_payload(
+                session,
+                MacroExposureQuery(
+                    market=market,
+                    factor_id=factor_id,
+                    window_sessions=window_sessions,
+                    significant_only=significant_only,
+                    search=search,
+                    page=page,
+                    page_size=page_size,
+                ),
+                as_of_utc=as_of_utc,
+            )
+
+    @application.get("/api/phase2/predictive")
+    def get_phase2_predictive(run_id: UUID | None = None) -> dict[str, Any]:
+        if not _check_db_connected():
+            raise HTTPException(status_code=503, detail="MariaDB database unavailable")
+        with session_scope() as session:
+            return build_predictive_payload(session, run_id=run_id)
 
     return application
 

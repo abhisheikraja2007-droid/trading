@@ -25,6 +25,10 @@ from pit_research.db.repositories import (
 )
 from pit_research.event_study import EventStudyConfig, HorizonEventStudyService
 from pit_research.event_study.service import EventStudyService
+from pit_research.forensics import (
+    run_india_forensic_detection,
+    run_us_forensic_detection,
+)
 from pit_research.ingestion import (
     DataDomain,
     DataQualityVerifier,
@@ -44,6 +48,9 @@ from pit_research.ingestion import (
     generate_ingestion_reports,
     run_daily_ingestion_workflow,
 )
+from pit_research.macro import RollingMacroExposureEngine
+from pit_research.phase2.contracts import ModelFamily, TargetName, ValidationConfig
+from pit_research.predictive import PurgedWalkForwardValidator, build_pit_feature_matrix
 from pit_research.universe import (
     DEFAULT_UNIVERSE_NAME,
     SANDBOX_48_UNIVERSE_NAME,
@@ -933,3 +940,121 @@ def run_horizon_study(
 def serve() -> None:
     settings = get_settings()
     uvicorn.run("pit_research.api.app:app", host=settings.api_host, port=settings.api_port, reload=False)
+
+
+@app.command("run-forensics")
+def run_forensics(
+    market: str = "ALL",
+    fetch_xbrl: bool = True,
+    fetch_live_submissions: bool = True,
+) -> None:
+    import json
+
+    norm = market.upper()
+    if norm not in ("ALL", "US", "IN"):
+        raise typer.BadParameter("market must be 'ALL', 'US', or 'IN'")
+    out: dict[str, Any] = {}
+    with session_scope() as session:
+        if norm in ("ALL", "US"):
+            us_res = run_us_forensic_detection(
+                session,
+                fetch_xbrl=fetch_xbrl,
+                fetch_live_submissions=fetch_live_submissions,
+            )
+            out["US"] = {
+                "entities_evaluated": us_res.entities_evaluated,
+                "flags_triggered": us_res.flags_triggered,
+                "flags_indeterminate": us_res.flags_indeterminate,
+                "issues": us_res.issues[:10],
+            }
+        if norm in ("ALL", "IN"):
+            in_res = run_india_forensic_detection(session)
+            out["IN"] = {
+                "entities_evaluated": in_res.entities_evaluated,
+                "flags_triggered": in_res.flags_triggered,
+                "flags_indeterminate": in_res.flags_indeterminate,
+                "entities_with_filings": in_res.entities_with_filings,
+                "entities_with_zero_filings": in_res.entities_with_zero_filings,
+                "zero_filing_entities": in_res.zero_filing_entities,
+                "flags_by_rule": in_res.flags_by_rule,
+            }
+    typer.echo(json.dumps(out, indent=2))
+
+
+@app.command("sync-macro")
+def sync_macro(
+    lookback_days: int = 730,
+    min_obs: int = 20,
+) -> None:
+    import json
+
+    engine = RollingMacroExposureEngine()
+    with session_scope() as session:
+        sync_res = engine.sync_macro_factors(session, lookback_days=lookback_days)
+        exp_res = engine.compute_and_persist_macro_exposures(
+            session,
+            window_sessions=(60, 120),
+            min_obs=min_obs,
+        )
+    typer.echo(json.dumps({"sync": sync_res, "exposures": exp_res}, indent=2))
+
+
+@app.command("run-predictive")
+def run_predictive(
+    target: str = "all",
+    n_splits: int = 5,
+    purge_sessions: int = 30,
+    embargo_sessions: int = 30,
+    min_train_events: int = 120,
+) -> None:
+    import json
+
+    target_map: list[tuple[TargetName, ModelFamily, int]] = [
+        ("market_car_t5", "OLS_LINEAR", 5),
+        ("market_car_t30", "OLS_LINEAR", 30),
+        ("dir_t5", "LOGIT_BINARY", 5),
+        ("dir_t30", "LOGIT_BINARY", 30),
+    ]
+    if target != "all":
+        matched = [t for t in target_map if t[0] == target]
+        if not matched:
+            raise typer.BadParameter("target must be all, market_car_t5, market_car_t30, dir_t5, or dir_t30")
+        target_map = matched
+
+    validator = PurgedWalkForwardValidator()
+    results_out: list[dict[str, Any]] = []
+    with session_scope() as session:
+        for tgt_name, model_fam, horizon in target_map:
+            features = build_pit_feature_matrix(session, target_name=tgt_name)
+            cfg = ValidationConfig(
+                run_name=f"phase2_{tgt_name}",
+                target_name=tgt_name,
+                horizon_days=horizon,
+                model_family=model_fam,
+                purge_sessions=max(purge_sessions, horizon),
+                embargo_sessions=max(embargo_sessions, 30),
+                min_train_events=min_train_events,
+                n_splits=n_splits,
+            )
+            summary = validator.run_and_persist(session, features, cfg)
+            results_out.append(
+                {
+                    "run_id": str(summary.run_id),
+                    "target_name": tgt_name,
+                    "model_family": model_fam,
+                    "n_events": len(features),
+                    "n_folds": len(summary.folds),
+                    "n_predictions": len(summary.predictions),
+                    "overall_metrics": summary.overall_metrics,
+                    "leakage_audit_passed": summary.leakage_audit.passed,
+                    "leakage_failures": summary.leakage_audit.failures,
+                }
+            )
+    typer.echo(json.dumps(results_out, indent=2))
+
+
+@app.command("run-phase2")
+def run_phase2(lookback_days: int = 730, fetch_xbrl: bool = True) -> None:
+    run_forensics(market="ALL", fetch_xbrl=fetch_xbrl, fetch_live_submissions=True)
+    sync_macro(lookback_days=lookback_days)
+    run_predictive(target="all")

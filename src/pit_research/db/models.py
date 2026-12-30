@@ -644,3 +644,282 @@ class EventStudyResultRecord(Base):
         Index("ix_es_results_entity_anchor", "entity_id", "event_anchor_utc"),
         Index("ix_es_results_status_horizon", "result_status", "horizon_days"),
     )
+
+
+class ForensicRuleVersion(Base):
+    __tablename__ = "forensic_rule_versions"
+
+    rule_uid: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    rule_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    market: Mapped[str] = mapped_column(String(8), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    parameters_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    valid_from: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    valid_to: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+
+    __table_args__ = (
+        CheckConstraint("valid_to > valid_from", name="ck_forensic_rules_interval"),
+        CheckConstraint("market IN ('US', 'IN', 'ALL')", name="ck_forensic_rules_market"),
+        CheckConstraint(
+            "category IN ('RESTATEMENT', 'LATE_FILING', 'AUDITOR', 'ACCRUALS_XBRL', "
+            "'INSIDER_PLEDGE', 'GOVERNANCE', 'RATING_DISTRESS')",
+            name="ck_forensic_rules_category",
+        ),
+        CheckConstraint(
+            "severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
+            name="ck_forensic_rules_severity",
+        ),
+        UniqueConstraint("rule_id", "rule_version", name="uq_forensic_rule_version"),
+        Index("ix_forensic_rules_market_cat", "market", "category"),
+    )
+
+
+class ForensicFlag(Base):
+    __tablename__ = "forensic_flags"
+
+    flag_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    entity_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
+    )
+    filing_id: Mapped[UUID | None] = mapped_column(
+        UuidChar(), ForeignKey("filings.filing_id", ondelete="SET NULL"), nullable=True
+    )
+    market: Mapped[str] = mapped_column(String(8), nullable=False)
+    exchange: Mapped[str] = mapped_column(String(16), nullable=False)
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    rule_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    score: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
+    source_published_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    source_timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    next_exec_session_open_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    reporting_period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_record_id: Mapped[str] = mapped_column(String(192), nullable=False)
+    evidence_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    raw_payload_reference: Mapped[str] = mapped_column(Text, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    retrieved_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+    detection_status: Mapped[str] = mapped_column(String(32), nullable=False, default="TRIGGERED")
+
+    __table_args__ = (
+        CheckConstraint("market IN ('US', 'IN')", name="ck_forensic_flags_market"),
+        CheckConstraint(
+            "next_exec_session_open_utc >= published_at_utc",
+            name="ck_forensic_flags_no_lookahead",
+        ),
+        CheckConstraint(
+            "severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
+            name="ck_forensic_flags_severity",
+        ),
+        CheckConstraint(
+            "detection_status IN ('TRIGGERED', 'INDETERMINATE_MISSING_DATA', 'CLEARED')",
+            name="ck_forensic_flags_status",
+        ),
+        UniqueConstraint(
+            "entity_id",
+            "rule_id",
+            "rule_version",
+            "source_provider",
+            "source_record_id",
+            name="uq_forensic_flags_idempotent",
+        ),
+        Index("ix_forensic_flags_entity_exec", "entity_id", "next_exec_session_open_utc"),
+        Index("ix_forensic_flags_rule_cat", "rule_id", "category", "severity"),
+    )
+
+
+class MacroFactorSeries(Base):
+    __tablename__ = "macro_factor_series"
+
+    factor_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    market: Mapped[str] = mapped_column(String(16), nullable=False)
+    frequency: Mapped[str] = mapped_column(String(16), nullable=False)
+    units: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_ticker: Mapped[str] = mapped_column(String(64), nullable=False)
+    publication_lag_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+
+    __table_args__ = (
+        CheckConstraint("market IN ('US', 'IN', 'GLOBAL')", name="ck_macro_series_market"),
+        CheckConstraint("frequency IN ('DAILY', 'MONTHLY')", name="ck_macro_series_freq"),
+        CheckConstraint("publication_lag_days >= 0", name="ck_macro_series_lag"),
+    )
+
+
+class MacroFactorObservation(Base):
+    __tablename__ = "macro_factor_observations"
+
+    obs_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    factor_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("macro_factor_series.factor_id", ondelete="RESTRICT"), nullable=False
+    )
+    observation_date: Mapped[date] = mapped_column(Date, nullable=False)
+    value: Mapped[Decimal | None] = mapped_column(Numeric(20, 8), nullable=True)
+    return_1d: Mapped[float | None] = mapped_column(Double, nullable=True)
+    source_published_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    source_timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    retrieved_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+    raw_payload_reference: Mapped[str] = mapped_column(Text, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_missing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("factor_id", "observation_date", "source_provider_key", name="uq_macro_obs_idempotent")
+        if False
+        else UniqueConstraint("factor_id", "observation_date", "processing_version", name="uq_macro_obs_idempotent"),
+        Index("ix_macro_obs_factor_pub", "factor_id", "published_at_utc"),
+        Index("ix_macro_obs_date", "observation_date"),
+    )
+
+
+class EntityMacroExposure(Base):
+    __tablename__ = "entity_macro_exposure"
+
+    exposure_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    entity_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
+    )
+    factor_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("macro_factor_series.factor_id", ondelete="RESTRICT"), nullable=False
+    )
+    exchange: Mapped[str] = mapped_column(String(16), nullable=False)
+    window_sessions: Mapped[int] = mapped_column(Integer, nullable=False)
+    as_of_date: Mapped[date] = mapped_column(Date, nullable=False)
+    as_of_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    valid_from: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    valid_to: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    sample_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    rolling_corr: Mapped[float | None] = mapped_column(Double, nullable=True)
+    rolling_beta: Mapped[float | None] = mapped_column(Double, nullable=True)
+    beta_std_error: Mapped[float | None] = mapped_column(Double, nullable=True)
+    t_statistic: Mapped[float | None] = mapped_column(Double, nullable=True)
+    p_value: Mapped[float | None] = mapped_column(Double, nullable=True)
+    r_squared: Mapped[float | None] = mapped_column(Double, nullable=True)
+    is_significant_5pct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    exposure_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    calculation_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    computed_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+    lineage_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+
+    __table_args__ = (
+        CheckConstraint("valid_to > valid_from", name="ck_macro_exp_interval"),
+        CheckConstraint("window_sessions > 0", name="ck_macro_exp_window"),
+        CheckConstraint(
+            "exposure_status IN ('COMPUTED', 'INSUFFICIENT_HISTORY', 'MISSING_FACTOR_DATA')",
+            name="ck_macro_exp_status",
+        ),
+        Index("ix_macro_exp_entity_asof", "entity_id", "as_of_utc"),
+        Index("ix_macro_exp_factor_asof", "factor_id", "as_of_utc"),
+    )
+
+
+class PredictiveValidationRun(Base):
+    __tablename__ = "predictive_validation_runs"
+
+    run_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    run_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    target_name: Mapped[str] = mapped_column(String(32), nullable=False)
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    model_family: Mapped[str] = mapped_column(String(32), nullable=False)
+    purge_sessions: Mapped[int] = mapped_column(Integer, nullable=False)
+    embargo_sessions: Mapped[int] = mapped_column(Integer, nullable=False)
+    min_train_events: Mapped[int] = mapped_column(Integer, nullable=False)
+    feature_spec_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    calculation_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    overall_metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    leakage_audit_passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    leakage_audit_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="COMPLETED")
+    created_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+
+    __table_args__ = (
+        CheckConstraint("purge_sessions >= 30", name="ck_pred_run_purge"),
+        CheckConstraint("embargo_sessions >= 30", name="ck_pred_run_embargo"),
+        CheckConstraint("model_family IN ('OLS_LINEAR', 'LOGIT_BINARY')", name="ck_pred_run_model"),
+        Index("ix_pred_run_target_created", "target_name", "created_at_utc"),
+    )
+
+
+class PredictiveFoldResult(Base):
+    __tablename__ = "predictive_fold_results"
+
+    fold_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    run_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("predictive_validation_runs.run_id", ondelete="CASCADE"), nullable=False
+    )
+    fold_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    train_start_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    train_end_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    purge_end_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    test_start_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    test_end_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    n_train_raw: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_purged: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_train_effective: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_test: Mapped[int] = mapped_column(Integer, nullable=False)
+    metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    coefficients_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+
+    __table_args__ = (
+        CheckConstraint(
+            "train_start_utc < train_end_utc AND train_end_utc <= purge_end_utc "
+            "AND purge_end_utc <= test_start_utc AND test_start_utc < test_end_utc",
+            name="ck_pred_fold_chrono",
+        ),
+        UniqueConstraint("run_id", "fold_index", name="uq_pred_fold_run_idx"),
+    )
+
+
+class PredictivePrediction(Base):
+    __tablename__ = "predictive_predictions"
+
+    pred_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    run_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("predictive_validation_runs.run_id", ondelete="CASCADE"), nullable=False
+    )
+    fold_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("filings.filing_id", ondelete="CASCADE"), nullable=False
+    )
+    entity_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
+    )
+    market: Mapped[str] = mapped_column(String(8), nullable=False)
+    event_anchor_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    y_true: Mapped[float | None] = mapped_column(Double, nullable=True)
+    y_pred: Mapped[float] = mapped_column(Double, nullable=False)
+    y_prob: Mapped[float | None] = mapped_column(Double, nullable=True)
+    features_as_of_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    features_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+
+    __table_args__ = (
+        CheckConstraint("features_as_of_utc <= event_anchor_utc", name="ck_pred_features_no_leak"),
+        UniqueConstraint("run_id", "event_id", "horizon_days", name="uq_pred_event_horizon"),
+        Index("ix_pred_run_fold", "run_id", "fold_index"),
+    )
