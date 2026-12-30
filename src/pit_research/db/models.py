@@ -1179,3 +1179,71 @@ class PredictivePrediction(Base):
         UniqueConstraint("run_id", "event_id", "horizon_days", name="uq_pred_event_horizon"),
         Index("ix_pred_run_fold", "run_id", "fold_index"),
     )
+
+
+class ValidationExperimentRun(Base):
+    __tablename__ = "validation_experiment_runs"
+
+    run_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    experiment_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    model_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_name: Mapped[str] = mapped_column(String(32), nullable=False)
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    embargo_sessions: Mapped[int] = mapped_column(Integer, nullable=False)
+    min_train_events: Mapped[int] = mapped_column(Integer, nullable=False)
+    feature_spec_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    calculation_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    feature_names_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    feature_registry_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    aggregate_metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    baseline_comparison_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    leakage_audit_passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    leakage_audit_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+
+    __table_args__ = (
+        CheckConstraint("horizon_days >= 1", name="ck_val_exp_horizon"),
+        CheckConstraint("embargo_sessions >= 0", name="ck_val_exp_embargo"),
+        CheckConstraint(
+            "model_type IN ('ZERO_BASELINE', 'HIST_MEAN_BASELINE', 'RIDGE', 'LOGIT_BINARY')",
+            name="ck_val_exp_model_type",
+        ),
+        Index("ix_val_exp_code_created", "experiment_code", "created_at_utc"),
+    )
+
+
+class ValidationFoldResult(Base):
+    __tablename__ = "validation_fold_results"
+
+    fold_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    run_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("validation_experiment_runs.run_id", ondelete="CASCADE"), nullable=False
+    )
+    fold_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    train_start_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    train_end_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    purge_cutoff_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    embargo_end_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    test_start_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    test_end_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    n_train_raw: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_purged: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_embargoed: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_train_effective: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_test: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_positive: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_negative: Mapped[int] = mapped_column(Integer, nullable=False)
+    metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    scaler_stats_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    selected_alpha: Mapped[float | None] = mapped_column(Double, nullable=True)
+    coefficients_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+
+    __table_args__ = (
+        CheckConstraint(
+            "train_start_utc < train_end_utc AND train_end_utc <= test_start_utc AND test_start_utc < test_end_utc",
+            name="ck_val_fold_chrono",
+        ),
+        UniqueConstraint("run_id", "fold_index", name="uq_val_fold_run_idx"),
+    )

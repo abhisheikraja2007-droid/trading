@@ -68,6 +68,7 @@ from pit_research.universe import (
     validate_bundle,
     validate_universe_in_db,
 )
+from validation import Step3PurgedWalkForwardEngine
 
 app = typer.Typer(help="Point-in-Time Financial Data Foundation & Event Study CLI")
 
@@ -1149,6 +1150,50 @@ def run_predictive(
                 }
             )
     typer.echo(json.dumps(results_out, indent=2))
+
+
+@app.command("run-step3-validation")
+def run_step3_validation(
+    market: str | None = None,
+    n_splits: int = 5,
+    min_train_events: int = 300,
+    embargo_sessions: int = 5,
+    calculation_version: str = "step3_val_v1.0.0",
+) -> None:
+    import json
+
+    mkt_arg: Literal["US", "IN"] | None = None
+    if market is not None:
+        norm = market.upper()
+        if norm not in ("US", "IN"):
+            raise typer.BadParameter("market must be 'US' or 'IN'")
+        mkt_arg = cast(Literal["US", "IN"], norm)
+
+    engine = Step3PurgedWalkForwardEngine()
+    with session_scope() as session:
+        suite = engine.run_and_persist_from_db(
+            session,
+            market=mkt_arg,
+            n_splits=n_splits,
+            min_train_events=min_train_events,
+            embargo_sessions=embargo_sessions,
+            calculation_version=calculation_version,
+        )
+    summary = {
+        "dataset_total_events": suite.dataset_total_events,
+        "dataset_labeled_events": suite.dataset_labeled_events,
+        "experiments": {
+            code: {
+                "run_id": str(exp.run_id),
+                "model_type": exp.config.model_type,
+                "leakage_audit_passed": exp.leakage_audit.passed,
+                "aggregate_metrics": exp.aggregate_metrics,
+            }
+            for code, exp in suite.experiments.items()
+        },
+        "baseline_comparison": suite.baseline_comparison,
+    }
+    typer.echo(json.dumps(summary, indent=2, default=str))
 
 
 @app.command("run-phase2")

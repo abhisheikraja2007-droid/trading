@@ -19,6 +19,7 @@ from pit_research.db.models import (
     PredictivePrediction,
     PredictiveValidationRun,
     SecurityIdentifier,
+    ValidationExperimentRun,
 )
 
 
@@ -79,6 +80,7 @@ def build_phase2_overview(session: Session) -> dict[str, Any]:
         .scalars()
         .all()
     )
+    step3_runs_count = int(session.execute(select(func.count(ValidationExperimentRun.run_id))).scalar_one() or 0)
     leakage_clean = bool(val_runs) and all(r.leakage_audit_passed for r in val_runs)
     return {
         "source": "mariadb",
@@ -98,6 +100,7 @@ def build_phase2_overview(session: Session) -> dict[str, Any]:
         },
         "predictive": {
             "validation_runs": len(val_runs),
+            "step3_experiment_runs": step3_runs_count,
             "all_leakage_audits_passed": leakage_clean,
             "latest_runs": [
                 {
@@ -489,8 +492,31 @@ def build_predictive_payload(session: Session, run_id: UUID | None = None) -> di
             for p, e in pred_rows
         ]
 
+    step3_runs = (
+        session.execute(
+            select(ValidationExperimentRun).order_by(desc(ValidationExperimentRun.created_at_utc)).limit(20)
+        )
+        .scalars()
+        .all()
+    )
+
     return {
         "source": "mariadb",
+        "step3_experiments": [
+            {
+                "run_id": str(r.run_id),
+                "experiment_code": r.experiment_code,
+                "model_type": r.model_type,
+                "target_name": r.target_name,
+                "horizon_days": r.horizon_days,
+                "embargo_sessions": r.embargo_sessions,
+                "aggregate_metrics": r.aggregate_metrics_json,
+                "baseline_comparison": r.baseline_comparison_json,
+                "leakage_audit_passed": r.leakage_audit_passed,
+                "created_at_utc": r.created_at_utc.isoformat(),
+            }
+            for r in step3_runs
+        ],
         "runs": [
             {
                 "run_id": str(r.run_id),
