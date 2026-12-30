@@ -7,11 +7,11 @@ from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
-    EntityMacroExposure,
     ForensicFlag,
     ForensicRuleVersion,
     MacroFactorObservation,
     MacroFactorSeries,
+    MacroRollingExposure,
     PredictiveFoldResult,
     PredictivePrediction,
     PredictiveValidationRun,
@@ -138,16 +138,26 @@ def upsert_macro_series(session: Session, definitions: Sequence[MacroFactorDefin
 
 def upsert_macro_observations(session: Session, rows: Sequence[MacroObservationCandidate]) -> int:
     for obs in rows:
+        obs_uuid = uuid4()
+        dq_st = "MISSING" if obs.is_missing else "VERIFIED"
         stmt = mysql_insert(MacroFactorObservation).values(
-            obs_id=uuid4(),
+            obs_id=obs_uuid,
+            observation_id=obs_uuid,
             factor_id=obs.factor_id,
+            factor_code=obs.factor_id,
             observation_date=obs.observation_date,
             value=obs.value,
+            observation_value=obs.value,
             return_1d=obs.return_1d,
             source_published_at=obs.source_published_at,
             source_timezone=obs.source_timezone,
             published_at_utc=obs.published_at_utc,
+            source_published_at_utc=obs.published_at_utc,
             retrieved_at_utc=obs.retrieved_at_utc,
+            source_record_id=f"{obs.factor_id}:{obs.observation_date.isoformat()}:r1",
+            revision_number=1,
+            source_provider=obs.processing_version,
+            data_quality_status=dq_st,
             raw_payload_reference=obs.raw_payload_reference,
             payload_sha256=obs.payload_sha256,
             is_missing=obs.is_missing,
@@ -155,10 +165,13 @@ def upsert_macro_observations(session: Session, rows: Sequence[MacroObservationC
         )
         upsert_stmt = stmt.on_duplicate_key_update(
             value=stmt.inserted.value,
+            observation_value=stmt.inserted.observation_value,
             return_1d=stmt.inserted.return_1d,
             source_published_at=stmt.inserted.source_published_at,
             published_at_utc=stmt.inserted.published_at_utc,
+            source_published_at_utc=stmt.inserted.source_published_at_utc,
             retrieved_at_utc=stmt.inserted.retrieved_at_utc,
+            data_quality_status=stmt.inserted.data_quality_status,
             raw_payload_reference=stmt.inserted.raw_payload_reference,
             payload_sha256=stmt.inserted.payload_sha256,
             is_missing=stmt.inserted.is_missing,
@@ -170,13 +183,13 @@ def upsert_macro_observations(session: Session, rows: Sequence[MacroObservationC
 def upsert_entity_macro_exposures(session: Session, records: Sequence[MacroExposureRecord]) -> int:
     for rec in records:
         existing = session.execute(
-            select(EntityMacroExposure).where(
+            select(MacroRollingExposure).where(
                 and_(
-                    EntityMacroExposure.entity_id == rec.entity_id,
-                    EntityMacroExposure.factor_id == rec.factor_id,
-                    EntityMacroExposure.window_sessions == rec.window_sessions,
-                    EntityMacroExposure.calculation_version == rec.calculation_version,
-                    EntityMacroExposure.valid_from == rec.valid_from,
+                    MacroRollingExposure.entity_id == rec.entity_id,
+                    MacroRollingExposure.factor_id == rec.factor_id,
+                    MacroRollingExposure.window_sessions == rec.window_sessions,
+                    MacroRollingExposure.calculation_version == rec.calculation_version,
+                    MacroRollingExposure.valid_from == rec.valid_from,
                 )
             )
         ).scalar_one_or_none()
@@ -197,7 +210,7 @@ def upsert_entity_macro_exposures(session: Session, records: Sequence[MacroExpos
             existing.lineage_json = rec.lineage_json
         else:
             session.add(
-                EntityMacroExposure(
+                MacroRollingExposure(
                     exposure_id=uuid4(),
                     entity_id=rec.entity_id,
                     factor_id=rec.factor_id,
@@ -318,19 +331,19 @@ def query_macro_exposure_as_of(
     session: Session,
     entity_id: UUID,
     as_of_utc: datetime,
-) -> list[EntityMacroExposure]:
+) -> list[MacroRollingExposure]:
     ts = ensure_utc(as_of_utc)
     return list(
         session.execute(
-            select(EntityMacroExposure)
+            select(MacroRollingExposure)
             .where(
                 and_(
-                    EntityMacroExposure.entity_id == entity_id,
-                    EntityMacroExposure.valid_from <= ts,
-                    EntityMacroExposure.valid_to > ts,
+                    MacroRollingExposure.entity_id == entity_id,
+                    MacroRollingExposure.valid_from <= ts,
+                    MacroRollingExposure.valid_to > ts,
                 )
             )
-            .order_by(EntityMacroExposure.factor_id.asc(), EntityMacroExposure.window_sessions.asc())
+            .order_by(MacroRollingExposure.factor_id.asc(), MacroRollingExposure.window_sessions.asc())
         )
         .scalars()
         .all()

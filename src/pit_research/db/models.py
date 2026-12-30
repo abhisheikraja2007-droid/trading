@@ -16,6 +16,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -899,33 +900,91 @@ class MacroFactorSeries(Base):
     )
 
 
+class MacroFactor(Base):
+    __tablename__ = "macro_factors"
+
+    factor_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    factor_code: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    factor_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    factor_category: Mapped[str] = mapped_column(String(32), nullable=False)
+    measurement_unit: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_series_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    frequency: Mapped[str] = mapped_column(String(16), nullable=False)
+    market_calendar: Mapped[str] = mapped_column(String(16), nullable=False)
+    transformation_method: Mapped[str] = mapped_column(String(32), nullable=False)
+    publication_lag_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "factor_category IN ('COMMODITY', 'CURRENCY', 'INTEREST_RATE', "
+            "'MARKET_INDEX', 'POLICY', 'REVENUE_GEOGRAPHY')",
+            name="ck_mf_category",
+        ),
+        CheckConstraint(
+            "frequency IN ('DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'EVENT_DRIVEN')",
+            name="ck_mf_frequency",
+        ),
+        CheckConstraint(
+            "transformation_method IN ('SIMPLE_RETURN', 'LOG_RETURN', 'FIRST_DIFF', 'PCT_CHANGE', 'LEVEL')",
+            name="ck_mf_transform",
+        ),
+        CheckConstraint("publication_lag_days >= 0", name="ck_mf_lag"),
+        Index("ix_mf_category_active", "factor_category", "is_active"),
+    )
+
+
 class MacroFactorObservation(Base):
     __tablename__ = "macro_factor_observations"
 
     obs_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    observation_id: Mapped[UUID] = mapped_column(UuidChar(), nullable=False, unique=True, default=uuid4)
     factor_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("macro_factor_series.factor_id", ondelete="RESTRICT"), nullable=False
     )
+    factor_code: Mapped[str] = mapped_column(String(64), nullable=False)
     observation_date: Mapped[date] = mapped_column(Date, nullable=False)
     value: Mapped[Decimal | None] = mapped_column(Numeric(20, 8), nullable=True)
+    observation_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 8), nullable=True)
     return_1d: Mapped[float | None] = mapped_column(Double, nullable=True)
+    market_close_utc: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     source_published_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     source_timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    source_published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     retrieved_at_utc: Mapped[datetime] = mapped_column(
         UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
     )
+    source_record_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    data_quality_status: Mapped[str] = mapped_column(String(32), nullable=False, default="VERIFIED")
     raw_payload_reference: Mapped[str] = mapped_column(Text, nullable=False)
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     is_missing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     processing_version: Mapped[str] = mapped_column(String(32), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("factor_id", "observation_date", "source_provider_key", name="uq_macro_obs_idempotent")
-        if False
-        else UniqueConstraint("factor_id", "observation_date", "processing_version", name="uq_macro_obs_idempotent"),
+        CheckConstraint("revision_number >= 1", name="ck_macro_obs_revision"),
+        CheckConstraint(
+            "data_quality_status IN ('VERIFIED', 'MISSING', 'PROVISIONAL', 'REVISED', 'STALE')",
+            name="ck_macro_obs_dq_status",
+        ),
+        UniqueConstraint(
+            "factor_id",
+            "observation_date",
+            "revision_number",
+            "source_provider",
+            name="uq_macro_obs_vintage",
+        ),
         Index("ix_macro_obs_factor_pub", "factor_id", "published_at_utc"),
         Index("ix_macro_obs_date", "observation_date"),
+        Index("ix_macro_obs_code_pub", "factor_code", "source_published_at_utc", "revision_number"),
     )
 
 
@@ -936,9 +995,60 @@ class EntityMacroExposure(Base):
     entity_id: Mapped[UUID] = mapped_column(
         UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
     )
+    factor_code: Mapped[str] = mapped_column(
+        String(64), ForeignKey("macro_factors.factor_code", ondelete="RESTRICT"), nullable=False
+    )
+    exposure_category: Mapped[str] = mapped_column(String(32), nullable=False)
+    valid_from: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    valid_to: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    expected_sign: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    revenue_share_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4), nullable=True)
+    exposure_weight: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)
+    reported_currency: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    reporting_period: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    normalization_method: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    hypothesis_description: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_source_ref: Mapped[str] = mapped_column(String(512), nullable=False)
+    evidence_published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    hypothesis_status: Mapped[str] = mapped_column(String(32), nullable=False, default="PENDING")
+    rule_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
+    )
+
+    __table_args__ = (
+        CheckConstraint("valid_to > valid_from", name="ck_eme_interval"),
+        CheckConstraint("expected_sign IN (-1, 0, 1)", name="ck_eme_expected_sign"),
+        CheckConstraint(
+            "revenue_share_pct IS NULL OR (revenue_share_pct >= 0 AND revenue_share_pct <= 100)",
+            name="ck_eme_rev_share",
+        ),
+        CheckConstraint(
+            "exposure_category IN ('REVENUE', 'COST', 'CURRENCY', 'INTEREST_RATE', "
+            "'COMMODITY', 'POLICY', 'GEOGRAPHY', 'MARKET_BETA')",
+            name="ck_eme_category",
+        ),
+        CheckConstraint(
+            "hypothesis_status IN ('CONFIRMED', 'REFUTED', 'INSUFFICIENT_DATA', 'UNSTABLE', 'PENDING')",
+            name="ck_eme_status",
+        ),
+        Index("ix_eme_entity_factor", "entity_id", "factor_code"),
+        Index("ix_eme_status", "hypothesis_status", "exposure_category"),
+    )
+
+
+class MacroRollingExposure(Base):
+    __tablename__ = "macro_rolling_exposures"
+
+    exposure_id: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
+    hypothesis_id: Mapped[UUID | None] = mapped_column(UuidChar(), nullable=True)
+    entity_id: Mapped[UUID] = mapped_column(
+        UuidChar(), ForeignKey("entities.entity_id", ondelete="RESTRICT"), nullable=False
+    )
     factor_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("macro_factor_series.factor_id", ondelete="RESTRICT"), nullable=False
     )
+    factor_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     exchange: Mapped[str] = mapped_column(String(16), nullable=False)
     window_sessions: Mapped[int] = mapped_column(Integer, nullable=False)
     as_of_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -947,18 +1057,28 @@ class EntityMacroExposure(Base):
     valid_to: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     sample_size: Mapped[int] = mapped_column(Integer, nullable=False)
     rolling_corr: Mapped[float | None] = mapped_column(Double, nullable=True)
+    rolling_corr_60: Mapped[float | None] = mapped_column(Double, nullable=True)
+    rolling_corr_252: Mapped[float | None] = mapped_column(Double, nullable=True)
     rolling_beta: Mapped[float | None] = mapped_column(Double, nullable=True)
     beta_std_error: Mapped[float | None] = mapped_column(Double, nullable=True)
     t_statistic: Mapped[float | None] = mapped_column(Double, nullable=True)
     p_value: Mapped[float | None] = mapped_column(Double, nullable=True)
     r_squared: Mapped[float | None] = mapped_column(Double, nullable=True)
+    newey_west_se: Mapped[float | None] = mapped_column(Double, nullable=True)
+    newey_west_t: Mapped[float | None] = mapped_column(Double, nullable=True)
+    newey_west_p: Mapped[float | None] = mapped_column(Double, nullable=True)
+    fdr_q_value: Mapped[float | None] = mapped_column(Double, nullable=True)
+    structural_break_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     is_significant_5pct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     exposure_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    hypothesis_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     calculation_version: Mapped[str] = mapped_column(String(32), nullable=False)
     computed_at_utc: Mapped[datetime] = mapped_column(
         UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
     )
     lineage_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    policy_details_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    input_window_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     __table_args__ = (
         CheckConstraint("valid_to > valid_from", name="ck_macro_exp_interval"),

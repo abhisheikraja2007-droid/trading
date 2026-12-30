@@ -13,11 +13,11 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
-    EntityMacroExposure,
     EodPrice,
     EventStudyResultRecord,
     Filing,
     ForensicFlag,
+    MacroRollingExposure,
 )
 from pit_research.db.temporal import ALLOWED_EXCHANGE_TIMEZONES, ensure_utc
 from pit_research.phase2.contracts import TargetName
@@ -436,10 +436,10 @@ def build_pit_feature_matrix(
 
     macro_rows = (
         session.execute(
-            select(EntityMacroExposure).where(
+            select(MacroRollingExposure).where(
                 and_(
-                    EntityMacroExposure.entity_id.in_(entity_ids),
-                    EntityMacroExposure.exposure_status == "COMPUTED",
+                    MacroRollingExposure.entity_id.in_(entity_ids),
+                    MacroRollingExposure.exposure_status == "COMPUTED",
                 )
             )
         )

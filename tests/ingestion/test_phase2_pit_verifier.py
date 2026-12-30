@@ -16,7 +16,6 @@ from pit_research.config import get_settings
 from pit_research.db.engine import get_engine, session_scope
 from pit_research.db.models import (
     Entity,
-    EntityMacroExposure,
     EodPrice,
     EventStudyResultRecord,
     Filing,
@@ -24,6 +23,7 @@ from pit_research.db.models import (
     ForensicRuleVersion,
     MacroFactorObservation,
     MacroFactorSeries,
+    MacroRollingExposure,
     PredictiveFoldResult,
     PredictivePrediction,
     PredictiveValidationRun,
@@ -119,7 +119,7 @@ def test_schema_and_mariadb_temporal_period_enforcement() -> None:
         assert "PERIOD FOR `app_period` (`valid_from`, `valid_to`)" in rules_sql
         assert "UNIQUE KEY `uq_forensic_rule_no_overlap` (`rule_id`,`app_period` WITHOUT OVERLAPS)" in rules_sql
 
-        ddl_macro = conn.execute(text("SHOW CREATE TABLE entity_macro_exposure")).fetchone()
+        ddl_macro = conn.execute(text("SHOW CREATE TABLE macro_rolling_exposures")).fetchone()
         assert ddl_macro is not None
         macro_sql = str(ddl_macro[1])
         assert "PERIOD FOR `app_period` (`valid_from`, `valid_to`)" in macro_sql
@@ -133,7 +133,7 @@ def test_schema_and_mariadb_temporal_period_enforcement() -> None:
                 "SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SEQ_IN_INDEX "
                 "FROM information_schema.STATISTICS "
                 "WHERE TABLE_SCHEMA = DATABASE() "
-                "  AND TABLE_NAME IN ('forensic_rule_versions', 'entity_macro_exposure') "
+                "  AND TABLE_NAME IN ('forensic_rule_versions', 'macro_rolling_exposures') "
                 "  AND INDEX_NAME IN ('uq_forensic_rule_no_overlap', 'uq_macro_exp_no_overlap') "
                 "ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX"
             )
@@ -147,7 +147,7 @@ def test_schema_and_mariadb_temporal_period_enforcement() -> None:
     assert [col for _, col in rule_idx_cols] == ["rule_id", "valid_to", "valid_from"]
     assert all(non_uniq == 0 for non_uniq, _ in rule_idx_cols)
 
-    macro_idx_cols = by_index[("entity_macro_exposure", "uq_macro_exp_no_overlap")]
+    macro_idx_cols = by_index[("macro_rolling_exposures", "uq_macro_exp_no_overlap")]
     assert [col for _, col in macro_idx_cols] == [
         "entity_id",
         "factor_id",
@@ -278,7 +278,7 @@ def test_schema_and_mariadb_temporal_period_enforcement() -> None:
         with pytest.raises(IntegrityError), test_engine.begin() as conn:
             conn.execute(
                 text(
-                    "INSERT INTO entity_macro_exposure "
+                    "INSERT INTO macro_rolling_exposures "
                     "(exposure_id, entity_id, factor_id, exchange, window_sessions, as_of_date, as_of_utc, "
                     "valid_from, valid_to, sample_size, exposure_status, calculation_version, lineage_json) "
                     "VALUES (:eid_row, :ent, :fid, 'XNYS', 60, '2025-04-01', '2025-04-01 20:00:00.000000', "
@@ -294,7 +294,7 @@ def test_schema_and_mariadb_temporal_period_enforcement() -> None:
     finally:
         with test_engine.begin() as conn:
             conn.execute(
-                text("DELETE FROM entity_macro_exposure WHERE calculation_version = :cv AND entity_id = :ent"),
+                text("DELETE FROM macro_rolling_exposures WHERE calculation_version = :cv AND entity_id = :ent"),
                 {"cv": test_calc_ver, "ent": str(test_entity_id)},
             )
             conn.execute(
@@ -401,10 +401,10 @@ def test_live_macro_temporal_and_publication_lag_audit() -> None:
                 )
                 assert pub_utc >= min_lagged_utc
 
-        exposures = list(session.execute(select(EntityMacroExposure)).scalars().all())
+        exposures = list(session.execute(select(MacroRollingExposure)).scalars().all())
         assert len(exposures) > 0
 
-        grouped: dict[tuple[UUID, str, int, str], list[EntityMacroExposure]] = defaultdict(list)
+        grouped: dict[tuple[UUID, str, int, str], list[MacroRollingExposure]] = defaultdict(list)
         for exp in exposures:
             as_of = ensure_utc(exp.as_of_utc)
             vf = ensure_utc(exp.valid_from)
@@ -826,7 +826,7 @@ def test_build_pit_feature_matrix_excludes_future_t_plus_1s_on_test_db() -> None
     finally:
         with test_engine.begin() as conn:
             conn.execute(
-                text("DELETE FROM entity_macro_exposure WHERE entity_id = :eid"),
+                text("DELETE FROM macro_rolling_exposures WHERE entity_id = :eid"),
                 {"eid": str(entity_id)},
             )
             conn.execute(

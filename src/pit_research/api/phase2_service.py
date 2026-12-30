@@ -8,11 +8,11 @@ from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
     Entity,
-    EntityMacroExposure,
     ForensicFlag,
     ForensicRuleVersion,
     MacroFactorObservation,
     MacroFactorSeries,
+    MacroRollingExposure,
     PredictiveFoldResult,
     PredictivePrediction,
     PredictiveValidationRun,
@@ -61,10 +61,10 @@ def build_phase2_overview(session: Session) -> dict[str, Any]:
     )
     macro_series_count = int(session.execute(select(func.count(MacroFactorSeries.factor_id))).scalar_one() or 0)
     macro_obs_count = int(session.execute(select(func.count(MacroFactorObservation.obs_id))).scalar_one() or 0)
-    exposure_count = int(session.execute(select(func.count(EntityMacroExposure.exposure_id))).scalar_one() or 0)
+    exposure_count = int(session.execute(select(func.count(MacroRollingExposure.exposure_id))).scalar_one() or 0)
     significant_exposures = int(
         session.execute(
-            select(func.count(EntityMacroExposure.exposure_id)).where(EntityMacroExposure.is_significant_5pct.is_(True))
+            select(func.count(MacroRollingExposure.exposure_id)).where(MacroRollingExposure.is_significant_5pct.is_(True))
         ).scalar_one()
         or 0
     )
@@ -276,31 +276,31 @@ def build_macro_exposure_payload(
         if obs.factor_id not in latest_by_factor:
             latest_by_factor[obs.factor_id] = obs
 
-    stmt = select(EntityMacroExposure, Entity).join(Entity, Entity.entity_id == EntityMacroExposure.entity_id)
+    stmt = select(MacroRollingExposure, Entity).join(Entity, Entity.entity_id == MacroRollingExposure.entity_id)
     if as_of_utc is not None:
         stmt = stmt.where(
-            EntityMacroExposure.valid_from <= as_of_utc,
-            EntityMacroExposure.valid_to > as_of_utc,
+            MacroRollingExposure.valid_from <= as_of_utc,
+            MacroRollingExposure.valid_to > as_of_utc,
         )
     else:
-        max_asof = session.execute(select(func.max(EntityMacroExposure.as_of_utc))).scalar_one_or_none()
+        max_asof = session.execute(select(func.max(MacroRollingExposure.as_of_utc))).scalar_one_or_none()
         if max_asof is not None:
-            stmt = stmt.where(EntityMacroExposure.as_of_utc == max_asof)
+            stmt = stmt.where(MacroRollingExposure.as_of_utc == max_asof)
     if query.market != "ALL":
         stmt = stmt.where(Entity.primary_country == query.market)
     if query.factor_id:
-        stmt = stmt.where(EntityMacroExposure.factor_id == query.factor_id)
+        stmt = stmt.where(MacroRollingExposure.factor_id == query.factor_id)
     if query.window_sessions is not None:
-        stmt = stmt.where(EntityMacroExposure.window_sessions == query.window_sessions)
+        stmt = stmt.where(MacroRollingExposure.window_sessions == query.window_sessions)
     if query.significant_only:
-        stmt = stmt.where(EntityMacroExposure.is_significant_5pct.is_(True))
-    stmt = stmt.order_by(desc(EntityMacroExposure.r_squared), EntityMacroExposure.factor_id.asc())
+        stmt = stmt.where(MacroRollingExposure.is_significant_5pct.is_(True))
+    stmt = stmt.order_by(desc(MacroRollingExposure.r_squared), MacroRollingExposure.factor_id.asc())
 
     rows = session.execute(stmt).all()
     tickers = _primary_tickers(session, {e.entity_id for _, e in rows})
     search_norm = query.search.strip().lower() if query.search else None
 
-    filtered: list[tuple[EntityMacroExposure, Entity, str]] = []
+    filtered: list[tuple[MacroRollingExposure, Entity, str]] = []
     for exp, entity in rows:
         ticker = tickers.get(entity.entity_id, str(entity.entity_id)[:8])
         if search_norm and (

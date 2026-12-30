@@ -122,7 +122,7 @@ def test_mariadb_application_time_period_without_overlaps_and_constraints() -> N
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(
             text(
-                "INSERT INTO entity_macro_exposure "
+                "INSERT INTO macro_rolling_exposures "
                 "(exposure_id, entity_id, factor_id, exchange, window_sessions, as_of_date, as_of_utc, "
                 "valid_from, valid_to, sample_size, exposure_status, calculation_version, lineage_json) "
                 "VALUES (:exp_id, :eid, 'US_10Y_YIELD', 'XNAS', 60, '2025-05-01', '2025-05-01 20:00:00', "
@@ -181,7 +181,10 @@ def test_mariadb_application_time_period_without_overlaps_and_constraints() -> N
 
     with engine.begin() as conn:
         conn.execute(
-            text("DELETE FROM entity_macro_exposure WHERE calculation_version = 'phase2_test_v1' AND entity_id = :eid"),
+            text(
+                "DELETE FROM macro_rolling_exposures "
+                "WHERE calculation_version = 'phase2_test_v1' AND entity_id = :eid"
+            ),
             {"eid": eid},
         )
         conn.execute(

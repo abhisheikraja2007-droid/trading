@@ -14,12 +14,12 @@ from sqlalchemy.orm import Session
 from pit_research.config import get_settings
 from pit_research.db.models import (
     Entity,
-    EntityMacroExposure,
     EntityMetadataHistory,
     EodPrice,
     ExchangeCalendar,
     MacroFactorObservation,
     MacroFactorSeries,
+    MacroRollingExposure,
     SecurityIdentifier,
 )
 from pit_research.db.temporal import (
@@ -544,12 +544,12 @@ class RollingMacroExposureEngine:
 
         existing_rows = list(
             session.execute(
-                select(EntityMacroExposure).where(
+                select(MacroRollingExposure).where(
                     and_(
-                        EntityMacroExposure.entity_id == entity_id,
-                        EntityMacroExposure.factor_id == factor_id,
-                        EntityMacroExposure.window_sessions == window_sessions,
-                        EntityMacroExposure.calculation_version == calculation_version,
+                        MacroRollingExposure.entity_id == entity_id,
+                        MacroRollingExposure.factor_id == factor_id,
+                        MacroRollingExposure.window_sessions == window_sessions,
+                        MacroRollingExposure.calculation_version == calculation_version,
                     )
                 )
             )
