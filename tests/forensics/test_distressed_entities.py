@@ -263,6 +263,14 @@ def test_distressed_india_dhfl_and_yesbank_live_and_readonly_prod_db(tmp_path: P
         pledge_rule,
         as_of,
     )
+    assert len(dhfl_pledge_flags) >= 1
+    assert any(
+        f.flag_status == "ACTIVE"
+        and f.severity_level == "CRITICAL"
+        and f.evidence.get("pledged_pct_of_promoter_holding") == "100.000000"
+        and f.evidence.get("pledged_pct_of_total_shares") is not None
+        for f in dhfl_pledge_flags
+    )
     for flag in dhfl_pledge_flags:
         assert flag.next_exec_session_open_utc >= flag.filed_at_utc
 
