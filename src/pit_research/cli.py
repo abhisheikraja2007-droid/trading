@@ -11,6 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from forensics import ForensicService
+from macro import (
+    RollingExposureEngine,
+    build_and_persist_disclosure_hypotheses,
+    run_step2_factor_ingestion,
+    sync_macro_factor_registry,
+)
 from pit_research.calendars import ExchangeCalendarService
 from pit_research.config import get_settings
 from pit_research.db.engine import session_scope
@@ -1020,6 +1026,75 @@ def sync_macro(
             min_obs=min_obs,
         )
     typer.echo(json.dumps({"sync": sync_res, "exposures": exp_res}, indent=2))
+
+
+@app.command("sync-step2-factors")
+def sync_step2_factors(
+    lookback_days: int = 730,
+    alfred_vintages: str = "",
+    include_treasury: bool = True,
+) -> None:
+    import json
+
+    vintage_dates = [date.fromisoformat(d.strip()) for d in alfred_vintages.split(",") if d.strip()]
+    with session_scope() as session:
+        summary = run_step2_factor_ingestion(
+            session,
+            lookback_days=lookback_days,
+            alfred_vintage_dates=vintage_dates or None,
+            include_treasury_cross_check=include_treasury,
+        )
+    typer.echo(json.dumps(summary, indent=2, default=str))
+
+
+@app.command("sync-step2-hypotheses")
+def sync_step2_hypotheses(
+    include_sec_geography: bool = True,
+    max_sec_entities: int = 24,
+) -> None:
+    import json
+
+    with session_scope() as session:
+        sync_macro_factor_registry(session)
+        summary = build_and_persist_disclosure_hypotheses(
+            session,
+            include_sec_geography=include_sec_geography,
+            max_sec_entities=max_sec_entities,
+        )
+    typer.echo(json.dumps(summary, indent=2, default=str))
+
+
+@app.command("run-step2-macro")
+def run_step2_macro(
+    lookback_days: int = 730,
+    alfred_vintages: str = "",
+    include_sec_geography: bool = True,
+    max_sec_entities: int = 24,
+    sync_factors: bool = True,
+    sync_hypotheses: bool = True,
+) -> None:
+    import json
+
+    vintage_dates = [date.fromisoformat(d.strip()) for d in alfred_vintages.split(",") if d.strip()]
+    out: dict[str, Any] = {}
+    with session_scope() as session:
+        sync_macro_factor_registry(session)
+        if sync_factors:
+            out["factors"] = run_step2_factor_ingestion(
+                session,
+                lookback_days=lookback_days,
+                alfred_vintage_dates=vintage_dates or None,
+                include_treasury_cross_check=True,
+            )
+        if sync_hypotheses:
+            out["hypotheses"] = build_and_persist_disclosure_hypotheses(
+                session,
+                include_sec_geography=include_sec_geography,
+                max_sec_entities=max_sec_entities,
+            )
+        engine = RollingExposureEngine()
+        out["rolling"] = engine.run_all_entities(session)
+    typer.echo(json.dumps(out, indent=2, default=str))
 
 
 @app.command("run-predictive")

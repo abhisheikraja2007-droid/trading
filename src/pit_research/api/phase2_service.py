@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 
 from pit_research.db.models import (
     Entity,
+    EntityMacroExposure,
     ForensicFlag,
     ForensicRuleVersion,
+    MacroFactor,
     MacroFactorObservation,
     MacroFactorSeries,
     MacroRollingExposure,
@@ -60,6 +62,8 @@ def build_phase2_overview(session: Session) -> dict[str, Any]:
         or 0
     )
     macro_series_count = int(session.execute(select(func.count(MacroFactorSeries.factor_id))).scalar_one() or 0)
+    step2_factors_count = int(session.execute(select(func.count(MacroFactor.factor_id))).scalar_one() or 0)
+    step2_hypotheses_count = int(session.execute(select(func.count(EntityMacroExposure.exposure_id))).scalar_one() or 0)
     macro_obs_count = int(session.execute(select(func.count(MacroFactorObservation.obs_id))).scalar_one() or 0)
     exposure_count = int(session.execute(select(func.count(MacroRollingExposure.exposure_id))).scalar_one() or 0)
     significant_exposures = int(
@@ -86,6 +90,8 @@ def build_phase2_overview(session: Session) -> dict[str, Any]:
         },
         "macro": {
             "factor_series": macro_series_count,
+            "step2_factors": step2_factors_count,
+            "hypotheses": step2_hypotheses_count,
             "observations": macro_obs_count,
             "exposure_intervals": exposure_count,
             "significant_5pct_intervals": significant_exposures,
@@ -317,12 +323,44 @@ def build_macro_exposure_payload(
     start = (page - 1) * query.page_size
     slice_rows = filtered[start : start + query.page_size]
 
+    hyp_stmt = select(EntityMacroExposure, Entity).join(Entity, Entity.entity_id == EntityMacroExposure.entity_id)
+    if as_of_utc is not None:
+        hyp_stmt = hyp_stmt.where(
+            EntityMacroExposure.valid_from <= as_of_utc,
+            EntityMacroExposure.valid_to > as_of_utc,
+        )
+    if query.market != "ALL":
+        hyp_stmt = hyp_stmt.where(Entity.primary_country == query.market)
+    if query.factor_id:
+        hyp_stmt = hyp_stmt.where(EntityMacroExposure.factor_code == query.factor_id)
+    hyp_rows = session.execute(hyp_stmt.order_by(EntityMacroExposure.valid_from.desc()).limit(100)).all()
+    hyp_tickers = _primary_tickers(session, {e.entity_id for _, e in hyp_rows})
+
     return {
         "source": "mariadb",
         "total_exposures": total,
         "page": page,
         "page_size": query.page_size,
         "total_pages": total_pages,
+        "hypotheses": [
+            {
+                "exposure_id": str(h.exposure_id),
+                "entity_id": str(h.entity_id),
+                "ticker": hyp_tickers.get(e.entity_id, str(e.entity_id)[:8]),
+                "legal_name": e.legal_name,
+                "market": e.primary_country,
+                "factor_code": h.factor_code,
+                "exposure_category": h.exposure_category,
+                "expected_sign": h.expected_sign,
+                "revenue_share_pct": float(h.revenue_share_pct) if h.revenue_share_pct is not None else None,
+                "hypothesis_status": h.hypothesis_status,
+                "valid_from": h.valid_from.isoformat(),
+                "valid_to": h.valid_to.isoformat(),
+                "evidence_source_ref": h.evidence_source_ref,
+                "evidence_published_at_utc": h.evidence_published_at_utc.isoformat(),
+            }
+            for h, e in hyp_rows
+        ],
         "factors": [
             {
                 "factor_id": f.factor_id,
@@ -364,10 +402,15 @@ def build_macro_exposure_payload(
                 "valid_to": exp.valid_to.isoformat(),
                 "sample_size": exp.sample_size,
                 "rolling_corr": exp.rolling_corr,
+                "rolling_corr_60": exp.rolling_corr_60,
+                "rolling_corr_252": exp.rolling_corr_252,
                 "rolling_beta": exp.rolling_beta,
                 "beta_std_error": exp.beta_std_error,
                 "t_statistic": exp.t_statistic,
                 "p_value": exp.p_value,
+                "newey_west_p": exp.newey_west_p,
+                "fdr_q_value": exp.fdr_q_value,
+                "hypothesis_status": exp.hypothesis_status,
                 "r_squared": exp.r_squared,
                 "is_significant_5pct": exp.is_significant_5pct,
                 "exposure_status": exp.exposure_status,
