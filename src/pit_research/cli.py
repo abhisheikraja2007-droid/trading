@@ -10,6 +10,7 @@ from alembic.config import Config
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from forensics import ForensicService
 from pit_research.calendars import ExchangeCalendarService
 from pit_research.config import get_settings
 from pit_research.db.engine import session_scope
@@ -979,6 +980,28 @@ def run_forensics(
                 "flags_by_rule": in_res.flags_by_rule,
             }
     typer.echo(json.dumps(out, indent=2))
+
+
+@app.command("run-step1-forensics")
+def run_step1_forensics(
+    market: str = "ALL",
+    include_live_feeds: bool = False,
+    fetch_documents: bool = False,
+    fetch_xbrl: bool = False,
+) -> None:
+    norm = market.upper()
+    if norm not in ("ALL", "US", "IN"):
+        raise typer.BadParameter("market must be 'ALL', 'US', or 'IN'")
+    service = ForensicService()
+    with session_scope() as session:
+        summary = service.execute_and_persist(
+            session,
+            market=cast(Literal["ALL", "US", "IN"], norm),
+            include_live_feeds=include_live_feeds,
+            fetch_documents=fetch_documents,
+            fetch_xbrl=fetch_xbrl,
+        )
+    typer.echo(summary.model_dump_json(indent=2))
 
 
 @app.command("sync-macro")

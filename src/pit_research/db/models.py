@@ -1,4 +1,5 @@
-from datetime import date, datetime
+import json
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -19,6 +20,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -646,15 +648,87 @@ class EventStudyResultRecord(Base):
     )
 
 
+def _default_flag_type_from_ctx(ctx: Any) -> str:
+    params = ctx.get_current_parameters()
+    return str(params.get("rule_id") or "")
+
+
+def _default_severity_score_from_ctx(ctx: Any) -> Decimal:
+    params = ctx.get_current_parameters()
+    val = params.get("score")
+    if val is None:
+        return Decimal("0.000000")
+    return Decimal(str(val))
+
+
+def _default_severity_level_from_ctx(ctx: Any) -> str:
+    params = ctx.get_current_parameters()
+    return str(params.get("severity") or "LOW")
+
+
+def _default_filed_at_from_ctx(ctx: Any) -> datetime:
+    params = ctx.get_current_parameters()
+    val = params.get("published_at_utc")
+    if isinstance(val, datetime):
+        return val if val.tzinfo is not None else val.replace(tzinfo=UTC)
+    return datetime.now(UTC)
+
+
+def _default_source_ref_from_ctx(ctx: Any) -> str:
+    params = ctx.get_current_parameters()
+    return str(params.get("raw_payload_reference") or "")[:512]
+
+
+def _default_evidence_from_ctx(ctx: Any) -> dict[str, Any]:
+    params = ctx.get_current_parameters()
+    val = params.get("evidence_json")
+    if isinstance(val, dict):
+        return dict(val)
+    if isinstance(val, str):
+        try:
+            loaded = json.loads(val)
+            if isinstance(loaded, dict):
+                return loaded
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
+def _default_ts_from_ctx(ctx: Any) -> datetime:
+    params = ctx.get_current_parameters()
+    val = params.get("retrieved_at_utc")
+    if isinstance(val, datetime):
+        return val if val.tzinfo is not None else val.replace(tzinfo=UTC)
+    return datetime.now(UTC)
+
+
+def _default_flag_status_from_ctx(ctx: Any) -> str:
+    params = ctx.get_current_parameters()
+    status = str(params.get("detection_status") or "TRIGGERED")
+    return {
+        "TRIGGERED": "ACTIVE",
+        "INDETERMINATE_MISSING_DATA": "INDETERMINATE",
+        "CLEARED": "CLEARED",
+    }.get(status, "ACTIVE")
+
+
 class ForensicRuleVersion(Base):
     __tablename__ = "forensic_rule_versions"
 
     rule_uid: Mapped[UUID] = mapped_column(UuidChar(), primary_key=True, default=uuid4)
     rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    flag_type: Mapped[str] = mapped_column(
+        String(64), nullable=False, default=_default_flag_type_from_ctx, server_default=""
+    )
     rule_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    detector_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="phase2_v1.0.0", server_default="phase2_v1.0.0"
+    )
     market: Mapped[str] = mapped_column(String(8), nullable=False)
     category: Mapped[str] = mapped_column(String(32), nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    threshold_value: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
+    metric_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     parameters_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     valid_from: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
@@ -691,13 +765,34 @@ class ForensicFlag(Base):
     filing_id: Mapped[UUID | None] = mapped_column(
         UuidChar(), ForeignKey("filings.filing_id", ondelete="SET NULL"), nullable=True
     )
+    flag_type: Mapped[str] = mapped_column(
+        String(64), nullable=False, default=_default_flag_type_from_ctx, server_default=""
+    )
     market: Mapped[str] = mapped_column(String(8), nullable=False)
     exchange: Mapped[str] = mapped_column(String(16), nullable=False)
     rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
     rule_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    detector_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="phase2_v1.0.0", server_default="phase2_v1.0.0"
+    )
     category: Mapped[str] = mapped_column(String(32), nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    severity_score: Mapped[Decimal] = mapped_column(
+        Numeric(12, 6), nullable=False, default=_default_severity_score_from_ctx, server_default="0.000000"
+    )
+    severity_level: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=_default_severity_level_from_ctx, server_default="LOW"
+    )
     score: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
+    metric_value: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
+    threshold_value: Mapped[Decimal | None] = mapped_column(Numeric(18, 6), nullable=True)
+    metric_unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    filed_at_utc: Mapped[datetime] = mapped_column(
+        UtcDateTime(),
+        nullable=False,
+        default=_default_filed_at_from_ctx,
+        server_default=text("'1970-01-01 00:00:00.000000'"),
+    )
     source_published_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     source_timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     published_at_utc: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
@@ -705,14 +800,29 @@ class ForensicFlag(Base):
     reporting_period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
     source_record_id: Mapped[str] = mapped_column(String(192), nullable=False)
+    source_ref: Mapped[str] = mapped_column(
+        String(512), nullable=False, default=_default_source_ref_from_ctx, server_default=""
+    )
     evidence_summary: Mapped[str] = mapped_column(Text, nullable=False)
     evidence_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    evidence: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=_default_evidence_from_ctx, server_default=text("('{}')")
+    )
     raw_payload_reference: Mapped[str] = mapped_column(Text, nullable=False)
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     retrieved_at_utc: Mapped[datetime] = mapped_column(
         UtcDateTime(), nullable=False, server_default=func.utc_timestamp(6)
     )
+    first_detected_at: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, default=_default_ts_from_ctx, server_default=func.utc_timestamp(6)
+    )
+    last_verified_at: Mapped[datetime] = mapped_column(
+        UtcDateTime(), nullable=False, default=_default_ts_from_ctx, server_default=func.utc_timestamp(6)
+    )
     detection_status: Mapped[str] = mapped_column(String(32), nullable=False, default="TRIGGERED")
+    flag_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=_default_flag_status_from_ctx, server_default="ACTIVE"
+    )
 
     __table_args__ = (
         CheckConstraint("market IN ('US', 'IN')", name="ck_forensic_flags_market"),
@@ -721,12 +831,28 @@ class ForensicFlag(Base):
             name="ck_forensic_flags_no_lookahead",
         ),
         CheckConstraint(
+            "next_exec_session_open_utc >= filed_at_utc",
+            name="ck_ff_no_lookahead_filed",
+        ),
+        CheckConstraint(
             "severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
             name="ck_forensic_flags_severity",
         ),
         CheckConstraint(
+            "severity_level IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
+            name="ck_ff_severity_level",
+        ),
+        CheckConstraint(
+            "severity_score >= 0",
+            name="ck_ff_severity_score",
+        ),
+        CheckConstraint(
             "detection_status IN ('TRIGGERED', 'INDETERMINATE_MISSING_DATA', 'CLEARED')",
             name="ck_forensic_flags_status",
+        ),
+        CheckConstraint(
+            "flag_status IN ('ACTIVE', 'INDETERMINATE', 'CLEARED', 'SUPERSEDED', 'SOURCE_UNAVAILABLE')",
+            name="ck_ff_flag_status",
         ),
         UniqueConstraint(
             "entity_id",
@@ -736,8 +862,18 @@ class ForensicFlag(Base):
             "source_record_id",
             name="uq_forensic_flags_idempotent",
         ),
+        UniqueConstraint(
+            "entity_id",
+            "flag_type",
+            "rule_version",
+            "source_provider",
+            "source_record_id",
+            name="uq_ff_source_step1",
+        ),
         Index("ix_forensic_flags_entity_exec", "entity_id", "next_exec_session_open_utc"),
         Index("ix_forensic_flags_rule_cat", "rule_id", "category", "severity"),
+        Index("ix_ff_entity_time", "entity_id", "next_exec_session_open_utc"),
+        Index("ix_ff_market_type", "market", "flag_type"),
     )
 
 
