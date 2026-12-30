@@ -609,7 +609,15 @@ def run_step2_factor_ingestion(
     yahoo_adapter = YahooMacroIngestionAdapter()
     treasury_adapter = UsTreasuryYieldIngestionAdapter()
 
-    default_vintages = list(alfred_vintage_dates or (end_dt - timedelta(days=180), end_dt - timedelta(days=30), end_dt))
+    default_vintages = list(
+        alfred_vintage_dates
+        or (
+            end_dt - timedelta(days=365),
+            end_dt - timedelta(days=180),
+            end_dt - timedelta(days=30),
+            end_dt,
+        )
+    )
     total_obs = 0
     series_done = 0
     issues: list[str] = []

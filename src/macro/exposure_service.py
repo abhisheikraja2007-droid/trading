@@ -33,8 +33,11 @@ ExposureCategory = Literal[
 ]
 
 _DEC_NUM_RE = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
-_US_REGION_RE = re.compile(r"\b(?:united\s+states|u\.s\.a?\.?|north\s+america|americas)\b", re.IGNORECASE)
-_IN_REGION_RE = re.compile(r"\b(?:india)\b", re.IGNORECASE)
+_US_REGION_RE = re.compile(
+    r"(?<!\w)(?:united\s+states|u\.s\.a?\.?|north\s+america|americas)(?!\w)",
+    re.IGNORECASE,
+)
+_IN_REGION_RE = re.compile(r"(?<!\w)india(?!\w)", re.IGNORECASE)
 _CURR_RE = re.compile(r"\b(USD|INR|EUR|GBP|JPY)\b", re.IGNORECASE)
 _UNITS_MILLIONS_RE = re.compile(r"in\s+millions", re.IGNORECASE)
 _UNITS_CROES_RE = re.compile(r"in\s+crores?", re.IGNORECASE)
@@ -207,12 +210,18 @@ def parse_sec_geography_report_html(
         if not non_empty:
             continue
         label = non_empty[0]
+        stop_labels = ("x", "name:", "namespace prefix:", "data type:", "balance type:", "period type:")
+        if label.lower() in stop_labels or label.startswith("- "):
+            break
         numeric_cells = [_parse_first_decimal(c) for c in non_empty[1:]]
         numeric_vals = [v for v in numeric_cells if v is not None]
 
         if not numeric_vals:
+            low_raw = label.lower()
+            if "[line items]" in low_raw:
+                continue
             is_table_header = bool(tr.find("th")) or any(
-                hdr in label.lower() for hdr in ("in millions", "in thousands", "months ended", "disaggregated")
+                hdr in low_raw for hdr in ("in millions", "in thousands", "months ended", "disaggregated")
             )
             if not is_table_header and len(label) < 80:
                 active_section_label = label
@@ -226,7 +235,9 @@ def parse_sec_geography_report_html(
             if region_val is None:
                 region_val = row_val
                 matched_label = label
-        elif region_pattern.search(low_sec) and any(k in low_label for k in ("net sales", "revenue", "total")):
+        elif region_pattern.search(low_sec) and any(
+            k in low_label for k in ("net sales", "revenue", "sales", "total")
+        ):
             if region_val is None:
                 region_val = row_val
                 matched_label = active_section_label
@@ -240,7 +251,9 @@ def parse_sec_geography_report_html(
                     "total revenue",
                     "total revenues",
                     "net sales",
+                    "sales to customers",
                     "revenue from operations",
+                    "revenues",
                 )
             )
             and "deferred" not in low_label
@@ -375,7 +388,9 @@ def upsert_exposure_hypothesis(
     )
 
     new_vf = ensure_utc(candidate.valid_from)
-    new_vt = ensure_utc(candidate.valid_to)
+    next_rows = [row for row in existing if ensure_utc(row.valid_from) > new_vf]
+    upper_bound = ensure_utc(next_rows[0].valid_from) if next_rows else OPEN_ENDED_VALID_TO
+    new_vt = min(ensure_utc(candidate.valid_to), upper_bound)
 
     for row in existing:
         row_vf = ensure_utc(row.valid_from)
@@ -392,11 +407,12 @@ def upsert_exposure_hypothesis(
             row.hypothesis_description = candidate.hypothesis_description
             row.evidence_source_ref = candidate.evidence_source_ref[:512]
             row.evidence_published_at_utc = ensure_utc(candidate.evidence_published_at_utc)
-            row.hypothesis_status = candidate.hypothesis_status
+            if candidate.hypothesis_status != "PENDING" or row.hypothesis_status in (None, "PENDING"):
+                row.hypothesis_status = candidate.hypothesis_status
             row.rule_version = candidate.rule_version
             session.flush()
             return row.exposure_id
-        if row_vf < new_vf < row_vt and row_vt == OPEN_ENDED_VALID_TO:
+        if row_vf < new_vf < row_vt:
             row.valid_to = new_vf
             session.flush()
 

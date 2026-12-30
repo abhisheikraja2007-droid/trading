@@ -408,12 +408,16 @@ class RollingExposureEngine:
                 .scalars()
                 .all()
             )
+            later_rows = [r for r in existing_rows if ensure_utc(r.valid_from) > rec.valid_from]
+            upper_bound = ensure_utc(later_rows[0].valid_from) if later_rows else OPEN_ENDED_VALID_TO
+            eff_vt = min(rec.valid_to, upper_bound)
+
             matched_same = False
             for row in existing_rows:
                 rvf = ensure_utc(row.valid_from)
                 rvt = ensure_utc(row.valid_to)
                 if rvf == rec.valid_from:
-                    row.valid_to = rec.valid_to
+                    row.valid_to = eff_vt
                     row.as_of_date = rec.as_of_utc.date()
                     row.as_of_utc = rec.as_of_utc
                     row.sample_size = rec.sample_size
@@ -440,7 +444,7 @@ class RollingExposureEngine:
                     }
                     matched_same = True
                     break
-                if rvf < rec.valid_from < rvt and rvt == OPEN_ENDED_VALID_TO:
+                if rvf < rec.valid_from < rvt:
                     row.valid_to = rec.valid_from
             session.flush()
 
@@ -457,7 +461,7 @@ class RollingExposureEngine:
                         as_of_date=rec.as_of_utc.date(),
                         as_of_utc=rec.as_of_utc,
                         valid_from=rec.valid_from,
-                        valid_to=rec.valid_to,
+                        valid_to=eff_vt,
                         sample_size=rec.sample_size,
                         rolling_corr=rec.corr_60 if rec.corr_252 is None else rec.corr_252,
                         rolling_corr_60=rec.corr_60,

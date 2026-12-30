@@ -124,6 +124,26 @@ def test_sec_filing_summary_and_geography_html_parser() -> None:
     assert parsed.normalization_method == "MILLIONS_TO_RATIO_PCT"
     assert parsed.published_at_utc == pub
 
+    xbrl_html = """
+    <html><body><table>
+      <tr><th>Segment Information and Geographic Data - USD ($) $ in Millions</th><th>12 Months Ended</th></tr>
+      <tr><th></th><th>Sep. 26, 2026</th></tr>
+      <tr><td>Segment Reporting [Line Items]</td><td></td></tr>
+      <tr><td>Net sales</td><td>$ 478,834</td></tr>
+      <tr><td>U.S.</td><td></td></tr>
+      <tr><td>Segment Reporting [Line Items]</td><td></td></tr>
+      <tr><td>Net sales</td><td>167,746</td></tr>
+    </table></body></html>
+    """
+    xbrl_parsed = parse_sec_geography_report_html(
+        xbrl_html,
+        source_ref="https://www.sec.gov/Archives/test/R78.htm",
+        published_at_utc=pub,
+        target_region="US",
+    )
+    assert xbrl_parsed is not None
+    assert xbrl_parsed.revenue_share_pct == Decimal("35.0322")
+
 
 @pytest.mark.integration
 def test_mariadb_temporal_overlap_sentinel_and_constraints() -> None:
@@ -242,6 +262,29 @@ def test_mariadb_temporal_overlap_sentinel_and_constraints() -> None:
             assert at_after[0].expected_sign == 1
             assert at_after[0].revenue_share_pct == Decimal("42.5000")
             assert at_after[0].valid_to.replace(tzinfo=UTC) == OPEN_ENDED_VALID_TO
+
+            cand1_rerun = ExposureHypothesisCandidate(
+                entity_id=eid,
+                factor_code="BRENT_CRUDE",
+                exposure_category="COST",
+                valid_from=t0,
+                expected_sign=-1,
+                hypothesis_description="Re-ingested closed interval must stay bounded by t1.",
+                evidence_source_ref="sec_edgar:acc_1",
+                evidence_published_at_utc=t0,
+                hypothesis_status="PENDING",
+            )
+            upsert_exposure_hypothesis(session, cand1_rerun)
+            upsert_exposure_hypothesis(session, cand2)
+
+            at_mid_after = query_exposures_as_of(
+                session,
+                as_of_utc=datetime(2024, 9, 1, 0, 0, tzinfo=UTC),
+                entity_id=eid,
+                factor_code="BRENT_CRUDE",
+            )
+            assert len(at_mid_after) == 1
+            assert at_mid_after[0].valid_to.replace(tzinfo=UTC) == t1
     finally:
         if eid is not None:
             with session_scope(test_url) as session:
