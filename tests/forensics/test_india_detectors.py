@@ -552,6 +552,72 @@ def test_promoter_pledge_denominator_separation_and_spike_thresholds() -> None:
     assert flags[1].evidence["triggered_by_total_level"] is True
     assert flags[1].evidence["triggered_by_qoq_spike"] is True
 
+    legacy_dhfl_shp = (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"\n'
+        b'            xmlns:in-bse-shp="http://www.bseindia.com/xbrl/shp/2018-03-31">\n'
+        b'  <in-bse-shp:NumberOfShares contextRef="ShareholdingOfPromoterAndPromoterGroupI">'
+        b"123049714</in-bse-shp:NumberOfShares>\n"
+        b'  <in-bse-shp:ShareholdingAsAPercentageOfTotalNumberOfShares '
+        b'contextRef="ShareholdingOfPromoterAndPromoterGroupI">'
+        b"39.21</in-bse-shp:ShareholdingAsAPercentageOfTotalNumberOfShares>\n"
+        b'  <in-bse-shp:PledgedOrEncumberedNumberOfShares '
+        b'contextRef="ShareholdingOfPromoterAndPromoterGroupI">'
+        b"123049714</in-bse-shp:PledgedOrEncumberedNumberOfShares>\n"
+        b'  <in-bse-shp:NumberOfShares contextRef="ShareholdingPatternI">'
+        b"313823024</in-bse-shp:NumberOfShares>\n"
+        b"</xbrli:xbrl>"
+    )
+    legacy_parsed = parse_nse_shp_xbrl(legacy_dhfl_shp)
+    assert legacy_parsed["promoter_shares_held"] == Decimal("123049714")
+    assert legacy_parsed["promoter_shares_pledged"] == Decimal("123049714")
+    assert legacy_parsed["total_issued_shares"] == Decimal("313823024")
+    assert legacy_parsed["promoter_holding_pct"] == Decimal("39.21")
+
+    comp_pledge = build_promoter_pledge_observations(
+        "DHFL",
+        [
+            {
+                "date": "30-JUN-2021",
+                "broadcastDate": "20-JUL-2021 20:23:52",
+                "pr_and_prgrp": "39.21",
+                "recordId": "160329",
+                "xbrl": "https://nsearchives.nseindia.in/corporate/xbrl/SHP_DHFL.xml",
+            }
+        ],
+        {
+            "data": [
+                {
+                    "broadcastDt": "30-Dec-2026 16:30:00",
+                    "compBroadcastDate": "20-07-2021",
+                    "shp": "30-Jun-2021",
+                    "totPromoterHolding": "123049714",
+                    "totPromoterShares": "123049714",
+                    "percPromoterHolding": "39.21",
+                    "percPromoterShares": "100.00",
+                    "percTotShares": "39.21",
+                    "totIssuedShares": "313823024",
+                }
+            ]
+        },
+        "raw_ref",
+        "9" * 64,
+        xbrl_metrics_by_url={"https://nsearchives.nseindia.in/corporate/xbrl/SHP_DHFL.xml": legacy_parsed},
+    )
+    assert len(comp_pledge) == 2
+    assert comp_pledge[1].filed_at_utc == datetime(2021, 7, 20, 18, 29, 59, tzinfo=UTC)
+    dhfl_flags = evaluate_promoter_pledge_spikes(
+        eid,
+        "XNSE",
+        comp_pledge,
+        rule,
+        as_of_utc=datetime(2022, 1, 1, tzinfo=UTC),
+    )
+    assert len(dhfl_flags) == 1
+    assert dhfl_flags[0].source_provider == "nse_india_shp"
+    assert dhfl_flags[0].evidence["pledged_pct_of_promoter_holding"] == "100.000000"
+    assert dhfl_flags[0].evidence["pledged_pct_of_total_shares"] == "39.209906"
+
 
 def test_sebi_orders_parsing_conservative_matching_and_filtering() -> None:
     yes_id = uuid4()

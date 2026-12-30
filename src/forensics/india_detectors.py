@@ -1637,6 +1637,9 @@ def build_promoter_pledge_observations(
         if total_shares is not None and total_shares > 0 and promoter_pledged is not None:
             pledged_of_total = _q6((promoter_pledged / total_shares) * Decimal("100"))
 
+        if total_shares is not None and total_shares > 0 and promoter_shares is not None and promoter_pct is None:
+            promoter_pct = _q6((promoter_shares / total_shares) * Decimal("100"))
+
         rec_id = str(row.get("recordId") or q_end.isoformat()).strip()
         observations.append(
             PromoterPledgeObservation(
@@ -1664,9 +1667,14 @@ def build_promoter_pledge_observations(
             if not isinstance(prow, Mapping):
                 continue
             q_end = _parse_date_flexible(prow.get("shp"))
-            ts_pair = parse_indian_timestamp(prow.get("compBroadcastDate")) or parse_indian_timestamp(
-                prow.get("broadcastDt")
-            )
+            comp_dt = _parse_date_flexible(prow.get("compBroadcastDate"))
+            if comp_dt is not None:
+                src_ist = datetime.combine(comp_dt, dt_time(23, 59, 59), tzinfo=IST)
+                ts_pair = (src_ist, src_ist.astimezone(UTC))
+            else:
+                ts_pair = parse_indian_timestamp(prow.get("compBroadcastDate")) or parse_indian_timestamp(
+                    prow.get("broadcastDt")
+                )
             if q_end is None or ts_pair is None:
                 continue
             src_ist, filed_utc = ts_pair
@@ -1749,7 +1757,14 @@ def evaluate_promoter_pledge_spikes(
         if obs.pledged_pct_of_promoter_holding is None:
             continue
         prev = by_quarter.get(obs.quarter_end)
-        if prev is None or ensure_utc(obs.filed_at_utc) > ensure_utc(prev.filed_at_utc):
+        if prev is None:
+            by_quarter[obs.quarter_end] = obs
+            continue
+        prev_is_shp = prev.source_provider == "nse_india_shp"
+        curr_is_shp = obs.source_provider == "nse_india_shp"
+        if (curr_is_shp and not prev_is_shp) or (
+            curr_is_shp == prev_is_shp and ensure_utc(obs.filed_at_utc) > ensure_utc(prev.filed_at_utc)
+        ):
             by_quarter[obs.quarter_end] = obs
 
     ordered = [by_quarter[q] for q in sorted(by_quarter)]
@@ -2296,17 +2311,20 @@ class IndiaForensicLiveClient:
                     break
                 params_key = str(item.get("params") or "").strip()
                 if params_key and params_key not in cmp_by_params:
-                    c_resp = _get_with_retry(
-                        session,
-                        NSE_RESULTS_COMPARISION_URL,
-                        retry_config=self.retry_config,
-                        rate_limiter=self.rate_limiter,
-                        params={"index": "equities", "symbol": symbol.upper(), "params": params_key},
-                        headers=headers,
-                        timeout_seconds=self.timeout_seconds,
-                    )
+                    try:
+                        c_resp = _get_with_retry(
+                            session,
+                            NSE_RESULTS_COMPARISION_URL,
+                            retry_config=self.retry_config,
+                            rate_limiter=self.rate_limiter,
+                            params={"index": "equities", "symbol": symbol.upper(), "params": params_key},
+                            headers=headers,
+                            timeout_seconds=self.timeout_seconds,
+                        )
+                    except RetryableHttpError:
+                        c_resp = None
                     calls_done += 1
-                    if c_resp.status_code == 200:
+                    if c_resp is not None and c_resp.status_code == 200:
                         c_json = c_resp.json()
                         res_list = c_json.get("resCmpData") if isinstance(c_json, Mapping) else None
                         if isinstance(res_list, list) and res_list and isinstance(res_list[0], Mapping):
@@ -2320,16 +2338,19 @@ class IndiaForensicLiveClient:
                             )
 
                 xbrl_url = str(item.get("xbrl") or "").strip()
-                if fetch_xbrl and xbrl_url and xbrl_url not in xbrl_by_url:
-                    x_resp = _get_with_retry(
-                        session,
-                        xbrl_url,
-                        retry_config=self.retry_config,
-                        rate_limiter=self.rate_limiter,
-                        headers={**headers, "Accept": "application/xml,text/xml,*/*"},
-                        timeout_seconds=self.timeout_seconds,
-                    )
-                    if x_resp.status_code == 200:
+                if fetch_xbrl and xbrl_url.lower().endswith(".xml") and xbrl_url not in xbrl_by_url:
+                    try:
+                        x_resp = _get_with_retry(
+                            session,
+                            xbrl_url,
+                            retry_config=self.retry_config,
+                            rate_limiter=self.rate_limiter,
+                            headers={**headers, "Accept": "application/xml,text/xml,*/*"},
+                            timeout_seconds=self.timeout_seconds,
+                        )
+                    except RetryableHttpError:
+                        x_resp = None
+                    if x_resp is not None and x_resp.status_code == 200:
                         _save_raw_bytes(
                             self.payload_store,
                             "nse_archives",
@@ -2390,17 +2411,20 @@ class IndiaForensicLiveClient:
                     )
                     for row in shp_rows[:max_xbrl_quarters]:
                         xurl = str(row.get("xbrl") or "").strip()
-                        if not xurl or xurl in xbrl_map:
+                        if not xurl.lower().endswith(".xml") or xurl in xbrl_map:
                             continue
-                        x_resp = _get_with_retry(
-                            session,
-                            xurl,
-                            retry_config=self.retry_config,
-                            rate_limiter=self.rate_limiter,
-                            headers={**headers, "Accept": "application/xml,text/xml,*/*"},
-                            timeout_seconds=self.timeout_seconds,
-                        )
-                        if x_resp.status_code == 200:
+                        try:
+                            x_resp = _get_with_retry(
+                                session,
+                                xurl,
+                                retry_config=self.retry_config,
+                                rate_limiter=self.rate_limiter,
+                                headers={**headers, "Accept": "application/xml,text/xml,*/*"},
+                                timeout_seconds=self.timeout_seconds,
+                            )
+                        except RetryableHttpError:
+                            x_resp = None
+                        if x_resp is not None and x_resp.status_code == 200:
                             _save_raw_bytes(
                                 self.payload_store,
                                 "nse_archives",
